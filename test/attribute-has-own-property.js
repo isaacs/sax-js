@@ -1,0 +1,30 @@
+const { assert, test } = require('ubqtest')
+var sax = require('../lib/sax')
+
+// An attribute can have the name of an Object.prototype method.
+var cases = [
+  ['loose, no value', false, '<a hasOwnProperty b="y"/>', 'B'],
+  ['strict, with value', true, '<a hasOwnProperty="x" b="y"/>', 'b'],
+]
+
+cases.forEach(([name, strict, xml, b]) => {
+  test('attribute named hasOwnProperty: ' + name, () => {
+    var parser = sax.parser(strict)
+    var names = []
+    parser.onattribute = a => {
+      names.push(a.name)
+    }
+    parser.write(xml).close()
+    assert.deepEqual(names, ['hasOwnProperty', b])
+  })
+})
+
+test('duplicate check works after an attribute named hasOwnProperty', () => {
+  var parser = sax.parser(true)
+  var attributes = null
+  parser.onopentag = node => {
+    attributes = node.attributes
+  }
+  parser.write('<a hasOwnProperty="x" b="1" b="2"/>').close()
+  assert.deepEqual(attributes, { hasOwnProperty: 'x', b: '1' })
+})
