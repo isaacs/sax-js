@@ -1,61 +1,61 @@
-var t = require('tap')
+const { assert, test } = require('ubqtest')
 var sax = require('../lib/sax')
 
-for (var xmlns of [false, true]) {
-  t.test('__proto__ is an own attribute with xmlns=' + xmlns, t => {
-    var parser = sax.parser(true, { xmlns: xmlns })
-    var events = []
-    var tag
-    parser.onattribute = attribute => events.push(attribute)
-    parser.onopentag = opened => {
-      tag = opened
-    }
-    parser.write('<r __proto__="first" ordinary="second"/>').close()
-
-    var attributes = tag.attributes
-    var expected =
-      xmlns ?
-        {
-          name: '__proto__',
-          value: 'first',
-          prefix: '',
-          local: '__proto__',
-          uri: '',
-        }
-      : 'first'
-    t.same(Object.keys(attributes), ['__proto__', 'ordinary'])
-    t.same(attributes.__proto__, expected)
-    t.equal(Object.getPrototypeOf(attributes), Object.prototype)
-    t.equal(
-      Object.prototype.hasOwnProperty.call(attributes, '__proto__'),
-      true
-    )
-    t.equal(attributes.value, undefined)
-    t.equal('value' in attributes, false)
-    var keys = []
-    for (var key in attributes) keys.push(key)
-    t.same(keys, ['__proto__', 'ordinary'])
-    t.same(JSON.parse(JSON.stringify(attributes)).__proto__, expected)
-    t.same(
-      events[0],
-      xmlns ? expected : { name: '__proto__', value: 'first' }
-    )
-    t.end()
-  })
+// `{ __proto__: x }` sets the prototype, so compare entries instead
+const parse = (strict, xmlns, xml) => {
+  var parser = sax.parser(strict, { xmlns, lowercase: true })
+  var events = []
+  var attributes
+  parser.onattribute = a => {
+    events.push([a.name, a.value])
+  }
+  parser.onopentag = tag => {
+    attributes = tag.attributes
+  }
+  parser.onerror = () => {
+    parser.resume()
+  }
+  parser.write(xml).close()
+  assert.equal(Object.getPrototypeOf(attributes), Object.prototype)
+  var entries = Object.entries(attributes).map(([name, a]) => [
+    name,
+    xmlns && typeof a === 'object' ? a.value : a,
+  ])
+  return { events, entries }
 }
 
-t.test(
-  'repeated __proto__ attribute keeps the first value without namespaces',
-  t => {
-    var parser = sax.parser(true)
-    var tag
-    parser.onopentag = opened => {
-      tag = opened
-    }
-    parser.write('<r __proto__="first" __proto__="second"/>').close()
-    t.equal(tag.attributes.__proto__, 'first')
-    t.same(Object.keys(tag.attributes), ['__proto__'])
-    t.equal(Object.getPrototypeOf(tag.attributes), Object.prototype)
-    t.end()
+for (const xmlns of [false, true]) {
+  const mode = xmlns ? 'xmlns: ' : ''
+  for (const strict of [true, false]) {
+    const name = mode + (strict ? 'strict: ' : 'loose: ')
+
+    test(name + '__proto__ is an own attribute', () => {
+      var expect = [
+        ['__proto__', 'first'],
+        ['ordinary', 'second'],
+      ]
+      var xml = '<r __proto__="first" ordinary="second"/>'
+      var { events, entries } = parse(strict, xmlns, xml)
+      assert.deepEqual(events, expect)
+      assert.deepEqual(entries, expect)
+    })
+
+    test(name + 'the first __proto__ attribute wins', () => {
+      var expect = [['__proto__', 'first']]
+      var xml = '<r __proto__="first" __proto__="second"/>'
+      var { events, entries } = parse(strict, xmlns, xml)
+      assert.deepEqual(events, expect)
+      assert.deepEqual(entries, expect)
+    })
   }
-)
+
+  test(mode + 'loose: __proto__ without a value', () => {
+    var expect = [
+      ['__proto__', ''],
+      ['b', 'x'],
+    ]
+    var { events, entries } = parse(false, xmlns, '<r __proto__ b="x"/>')
+    assert.deepEqual(events, expect)
+    assert.deepEqual(entries, expect)
+  })
+}

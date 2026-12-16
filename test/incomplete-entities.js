@@ -1,4 +1,4 @@
-var t = require('tap')
+const { assert, test } = require('ubqtest')
 var sax = require('../lib/sax')
 
 var cases = [
@@ -67,7 +67,7 @@ var cases = [
 
 cases.forEach(function (entry) {
   var xml = entry[0]
-  t.test(xml, function (t) {
+  test(xml, () => {
     for (var split = 0; split <= xml.length; split++) {
       var parser = sax.parser(false)
       var events = []
@@ -85,19 +85,18 @@ cases.forEach(function (entry) {
         position = [parser.position, parser.line, parser.column]
       }
       parser.write(xml.slice(0, split)).write(xml.slice(split)).close()
-      t.same(events, entry[1], 'events at split ' + split)
+      assert.deepEqual(events, entry[1], 'events at split ' + split)
       var lines = xml.split('\n')
-      t.same(
+      assert.deepEqual(
         position,
         [xml.length, lines.length - 1, lines[lines.length - 1].length],
         'position at split ' + split
       )
     }
-    t.end()
   })
 })
 
-t.test('single-character chunks without position tracking', function (t) {
+test('single-character chunks without position tracking', () => {
   cases.forEach(function (entry) {
     var parser = sax.parser(false, { position: false })
     var events = []
@@ -114,7 +113,6 @@ t.test('single-character chunks without position tracking', function (t) {
       parser.write(character)
     })
     parser.close()
-    t.same(events, entry[1], entry[0])
+    assert.deepEqual(events, entry[1], entry[0])
   })
-  t.end()
 })
