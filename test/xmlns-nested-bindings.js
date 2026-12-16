@@ -1,38 +1,36 @@
+const { assert, test } = require('ubqtest')
+var sax = require('../lib/sax')
+
 // Closing a tag must not walk every namespace binding in scope.
 // Each element below declares one prefix, so the scope chain grows
-// with the depth. Walking it on every close tag made this document
-// (about 44 KB) take tens of seconds to parse.
-var sax = require('../lib/sax')
-var t = require('tap')
-
+// with the depth.
 var depth = 2000
-var xml = ''
-for (var i = 0; i < depth; i++) {
-  xml += '<a xmlns:p' + i + '="urn:' + i + '">'
-}
-for (var j = 0; j < depth; j++) {
-  xml += '</a>'
-}
+var maxMs = 2000
 
-var parser = sax.parser(true, { xmlns: true })
-var opened = []
-var closed = []
-parser.onopennamespace = function (ns) {
-  opened.push(ns.prefix)
-}
-parser.onclosenamespace = function (ns) {
-  closed.push(ns.prefix)
-}
-parser.onerror = function (er) {
-  t.fail(er.message)
-}
+test('nested namespace bindings parse quickly', () => {
+  var xml = ''
+  for (var i = 0; i < depth; i++) {
+    xml += '<a xmlns:p' + i + '="urn:' + i + '">'
+  }
+  xml += '</a>'.repeat(depth)
 
-var start = Date.now()
-parser.write(xml).close()
-var elapsed = Date.now() - start
+  var parser = sax.parser(true, { xmlns: true })
+  var opened = []
+  var closed = []
+  parser.onopennamespace = ns => opened.push(ns.prefix)
+  parser.onclosenamespace = ns => closed.push(ns.prefix)
+  parser.onerror = er => {
+    throw er
+  }
 
-t.equal(opened.length, depth, 'one opennamespace per element')
-t.equal(closed.length, depth, 'one closenamespace per element')
-t.equal(opened[0], 'p0')
-t.equal(closed[0], 'p' + (depth - 1), 'innermost binding closes first')
-t.ok(elapsed < 2000, 'parsed in ' + elapsed + 'ms, expected under 2000ms')
+  var start = Date.now()
+  parser.write(xml).close()
+  var ms = Date.now() - start
+
+  assert.equal(opened.length, depth)
+  assert.equal(closed.length, depth)
+  assert.equal(opened[0], 'p0')
+  // the innermost binding closes first
+  assert.equal(closed[0], 'p' + (depth - 1))
+  assert(ms < maxMs, 'took ' + ms + 'ms, expected < ' + maxMs + 'ms')
+})
