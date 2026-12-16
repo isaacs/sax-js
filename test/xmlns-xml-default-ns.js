@@ -1,3 +1,5 @@
+const { test } = require('ubqtest')
+
 var xmlnsAttr = {
   name: 'xmlns',
   value: 'http://foo',
@@ -14,46 +16,48 @@ var attrAttr = {
   uri: '',
 }
 
-require(__dirname).test({
-  xml: "<elm xmlns='http://foo' attr='bar'/>",
-  expect: [
-    [
-      'opentagstart',
-      {
-        name: 'elm',
-        attributes: {},
-        ns: {},
-      },
-    ],
-    ['opennamespace', { prefix: '', uri: 'http://foo' }],
-    ['attribute', xmlnsAttr],
-    ['attribute', attrAttr],
-    [
-      'opentag',
-      {
-        name: 'elm',
-        prefix: '',
-        local: 'elm',
-        uri: 'http://foo',
-        ns: { '': 'http://foo' },
-        attributes: {
-          xmlns: xmlnsAttr,
-          attr: attrAttr,
+test('xmlns xml default ns', () => {
+  require(__dirname).test({
+    xml: "<elm xmlns='http://foo' attr='bar'/>",
+    expect: [
+      [
+        'opentagstart',
+        {
+          name: 'elm',
+          attributes: {},
+          ns: {},
         },
-        isSelfClosing: true,
-      },
+      ],
+      ['opennamespace', { prefix: '', uri: 'http://foo' }],
+      ['attribute', xmlnsAttr],
+      ['attribute', attrAttr],
+      [
+        'opentag',
+        {
+          name: 'elm',
+          prefix: '',
+          local: 'elm',
+          uri: 'http://foo',
+          ns: { '': 'http://foo' },
+          attributes: {
+            xmlns: xmlnsAttr,
+            attr: attrAttr,
+          },
+          isSelfClosing: true,
+        },
+      ],
+      ['closetag', 'elm'],
+      [
+        'closenamespace',
+        {
+          prefix: '',
+          uri: 'http://foo',
+        },
+      ],
     ],
-    ['closetag', 'elm'],
-    [
-      'closenamespace',
-      {
-        prefix: '',
-        uri: 'http://foo',
-      },
-    ],
-  ],
-  strict: true,
-  opt: {
-    xmlns: true,
-  },
+    strict: true,
+    opt: {
+      xmlns: true,
+    },
+  })
 })

@@ -1,3 +1,5 @@
+const { test } = require('ubqtest')
+
 var iExpect = []
 var myAttributes = {}
 var ENTITIES = {}
@@ -81,13 +83,15 @@ iExpect.push([
 ])
 iExpect.push(['closetag', 'a'])
 
-var parser = require(__dirname).test({
-  strict: true,
-  expect: iExpect,
+test('xml internal entities', () => {
+  var parser = require(__dirname).test({
+    strict: true,
+    expect: iExpect,
+  })
+
+  for (entity in entitiesToTest) {
+    parser.ENTITIES[entity] = ENTITIES[entity]
+  }
+
+  parser.write(xmlStart + xmlEnd).close()
 })
-
-for (entity in entitiesToTest) {
-  parser.ENTITIES[entity] = ENTITIES[entity]
-}
-
-parser.write(xmlStart + xmlEnd).close()

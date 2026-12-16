@@ -1,6 +1,6 @@
 var sax = require('../lib/sax')
 
-var t = require('tap')
+const { assert } = require('ubqtest')
 
 exports.sax = sax
 
@@ -23,22 +23,20 @@ exports.test = function test(options) {
       if (e >= expect.length && (ev === 'end' || ev === 'ready')) {
         return
       }
-      t.ok(e < expect.length, 'no unexpected events')
+      assert(e < expect.length, 'no unexpected events')
 
       if (!expect[e]) {
-        t.fail('did not expect this event', {
-          event: ev,
-          expect: expect,
-          data: n,
-        })
+        assert.fail(
+          'did not expect this event: ' + JSON.stringify([ev, n])
+        )
         return
       }
 
-      t.equal(ev, expect[e][0])
+      assert.equal(ev, expect[e][0])
       if (ev === 'error') {
-        t.equal(n.message, expect[e][1])
+        assert.equal(n.message, expect[e][1])
       } else {
-        t.same(n, expect[e][1])
+        assert.deepEqual(n, expect[e][1])
       }
       e++
       if (ev === 'error') {
@@ -50,8 +48,4 @@ exports.test = function test(options) {
     parser.write(xml).close()
   }
   return parser
-}
-
-if (module === require.main) {
-  t.pass('common test file')
 }

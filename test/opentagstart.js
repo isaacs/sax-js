@@ -1,80 +1,86 @@
-require(__dirname).test({
-  xml: "<root length='12345'></root>",
-  expect: [
-    [
-      'opentagstart',
-      {
-        name: 'root',
-        ns: {},
-        attributes: {},
-      },
-    ],
-    [
-      'attribute',
-      {
-        name: 'length',
-        value: '12345',
-        prefix: '',
-        local: 'length',
-        uri: '',
-      },
-    ],
-    [
-      'opentag',
-      {
-        name: 'root',
-        prefix: '',
-        local: 'root',
-        uri: '',
-        attributes: {
-          length: {
-            name: 'length',
-            value: '12345',
-            prefix: '',
-            local: 'length',
-            uri: '',
-          },
+const { test } = require('ubqtest')
+
+test('opentagstart #1', () => {
+  require(__dirname).test({
+    xml: "<root length='12345'></root>",
+    expect: [
+      [
+        'opentagstart',
+        {
+          name: 'root',
+          ns: {},
+          attributes: {},
         },
-        ns: {},
-        isSelfClosing: false,
-      },
+      ],
+      [
+        'attribute',
+        {
+          name: 'length',
+          value: '12345',
+          prefix: '',
+          local: 'length',
+          uri: '',
+        },
+      ],
+      [
+        'opentag',
+        {
+          name: 'root',
+          prefix: '',
+          local: 'root',
+          uri: '',
+          attributes: {
+            length: {
+              name: 'length',
+              value: '12345',
+              prefix: '',
+              local: 'length',
+              uri: '',
+            },
+          },
+          ns: {},
+          isSelfClosing: false,
+        },
+      ],
+      ['closetag', 'root'],
     ],
-    ['closetag', 'root'],
-  ],
-  strict: true,
-  opt: {
-    xmlns: true,
-  },
+    strict: true,
+    opt: {
+      xmlns: true,
+    },
+  })
 })
 
-require(__dirname).test({
-  xml: "<root length='12345'></root>",
-  expect: [
-    [
-      'opentagstart',
-      {
-        name: 'root',
-        attributes: {},
-      },
-    ],
-    [
-      'attribute',
-      {
-        name: 'length',
-        value: '12345',
-      },
-    ],
-    [
-      'opentag',
-      {
-        name: 'root',
-        attributes: {
-          length: '12345',
+test('opentagstart #2', () => {
+  require(__dirname).test({
+    xml: "<root length='12345'></root>",
+    expect: [
+      [
+        'opentagstart',
+        {
+          name: 'root',
+          attributes: {},
         },
-        isSelfClosing: false,
-      },
+      ],
+      [
+        'attribute',
+        {
+          name: 'length',
+          value: '12345',
+        },
+      ],
+      [
+        'opentag',
+        {
+          name: 'root',
+          attributes: {
+            length: '12345',
+          },
+          isSelfClosing: false,
+        },
+      ],
+      ['closetag', 'root'],
     ],
-    ['closetag', 'root'],
-  ],
-  strict: true,
+    strict: true,
+  })
 })

@@ -1,28 +1,34 @@
-var p = require(__dirname).test({
-  expect: [
-    ['opentagstart', { name: 'R', attributes: {} }],
-    ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],
-    ['opencdata', undefined],
-    ['cdata', '[[[[[[[[]]]]]]]]'],
-    ['closecdata', undefined],
-    ['closetag', 'R'],
-  ],
-})
-var x = '<r><![CDATA[[[[[[[[[]]]]]]]]]]></r>'
-for (var i = 0; i < x.length; i++) {
-  p.write(x.charAt(i))
-}
-p.close()
+const { test } = require('ubqtest')
 
-var p2 = require(__dirname).test({
-  expect: [
-    ['opentagstart', { name: 'R', attributes: {} }],
-    ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],
-    ['opencdata', undefined],
-    ['cdata', '[[[[[[[[]]]]]]]]'],
-    ['closecdata', undefined],
-    ['closetag', 'R'],
-  ],
+test('cdata fake end, one character at a time', () => {
+  var p = require(__dirname).test({
+    expect: [
+      ['opentagstart', { name: 'R', attributes: {} }],
+      ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],
+      ['opencdata', undefined],
+      ['cdata', '[[[[[[[[]]]]]]]]'],
+      ['closecdata', undefined],
+      ['closetag', 'R'],
+    ],
+  })
+  var x = '<r><![CDATA[[[[[[[[[]]]]]]]]]]></r>'
+  for (var i = 0; i < x.length; i++) {
+    p.write(x.charAt(i))
+  }
+  p.close()
 })
-x = '<r><![CDATA[[[[[[[[[]]]]]]]]]]></r>'
-p2.write(x).close()
+
+test('cdata fake end, one write', () => {
+  var p2 = require(__dirname).test({
+    expect: [
+      ['opentagstart', { name: 'R', attributes: {} }],
+      ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],
+      ['opencdata', undefined],
+      ['cdata', '[[[[[[[[]]]]]]]]'],
+      ['closecdata', undefined],
+      ['closetag', 'R'],
+    ],
+  })
+  var x = '<r><![CDATA[[[[[[[[[]]]]]]]]]]></r>'
+  p2.write(x).close()
+})

@@ -1,8 +1,8 @@
 var process = require('process')
-var t = require('tap')
+const { assert, test } = require('ubqtest')
 var sax = require('../lib/sax')
 
-t.test('cdata-mega', t => {
+test('cdata-mega', () => {
   var bytesInMiB = 1024 * 1024
   var cdataSize = 1 * bytesInMiB
   var expectedUpperBound = cdataSize * 2
@@ -19,13 +19,12 @@ t.test('cdata-mega', t => {
   parser.write(xml).close()
   var memoryUsageDiff = process.memoryUsage().heapUsed - memoryUsageBefore
 
-  t.equal(parsedCData, cdataContent)
-  t.ok(
+  assert.equal(parsedCData, cdataContent)
+  assert(
     memoryUsageDiff < expectedUpperBound,
     'Expected at most ' +
       expectedUpperBound / bytesInMiB +
       ' MiB to be allocated, was ' +
       memoryUsageDiff / bytesInMiB
   )
-  t.end()
 })

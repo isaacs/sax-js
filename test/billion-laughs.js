@@ -3,7 +3,7 @@
  *   See: https://en.wikipedia.org/wiki/Billion_laughs_attack
  */
 
-var t = require('tap')
+const { assert, test } = require('ubqtest')
 var sax = require('../lib/sax')
 
 var ENTITIES = {
@@ -22,23 +22,28 @@ var ENTITIES = {
 var BODY =
   '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol9;</lolz>'
 
-for (var strictMode of [true, false]) {
-  t.test(
-    'should not throw on billion laughs with unparsed entities disabled',
-    t => {
+for (let strictMode of [true, false]) {
+  const mode = strictMode ? 'strict: ' : 'loose: '
+
+  test(
+    mode +
+      'should not throw on billion laughs with unparsed entities disabled',
+    () => {
       var parser = sax.parser(strictMode)
       parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
 
-      t.doesNotThrow(() => {
-        parser.write(BODY).close()
-      })
-      t.end()
+      var text = ''
+      parser.ontext = t => {
+        text += t
+      }
+      parser.write(BODY).close()
+      assert.equal(text, ENTITIES.lol9)
     }
   )
 
-  t.test(
-    'should count number of entities including nested entities',
-    t => {
+  test(
+    mode + 'should count number of entities including nested entities',
+    () => {
       var parser = sax.parser(strictMode, {
         unparsedEntities: true,
       })
@@ -48,28 +53,30 @@ for (var strictMode of [true, false]) {
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>'
       )
 
-      t.equal(parser.entityCount, 111)
+      assert.equal(parser.entityCount, 111)
       parser.close()
-      t.end()
     }
   )
 
-  t.test('should count depth of entities correctly', t => {
+  test(mode + 'should count depth of entities correctly', () => {
     var parser = sax.parser(strictMode, {
       unparsedEntities: true,
       maxEntityDepth: 3,
     })
 
-    t.doesNotThrow(() => {
-      parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
-      parser
-        .write(
-          '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>'
-        )
-        .close()
-    })
+    var text = ''
+    parser.ontext = t => {
+      text += t
+    }
+    parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
+    parser
+      .write(
+        '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>'
+      )
+      .close()
+    assert.equal(text, ENTITIES.lol.repeat(100))
 
-    t.throws(
+    assert.throws(
       () => {
         parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
         parser.write(
@@ -77,52 +84,51 @@ for (var strictMode of [true, false]) {
         )
       },
       {
-        message: 'Parsed entity depth exceeds max entity depth',
+        message:
+          'Parsed entity depth exceeds max entity depth\nLine: 0\nColumn: 93\nChar: ;',
       }
     )
-
-    t.end()
   })
 
-  t.test(
-    'should throw on billion laughs with only entity count check',
-    t => {
+  test(
+    mode + 'should throw on billion laughs with only entity count check',
+    () => {
       var parser = sax.parser(strictMode, {
         unparsedEntities: true,
         maxEntityDepth: Number.MAX_SAFE_INTEGER,
       })
       parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
 
-      t.throws(
+      assert.throws(
         () => {
           parser.write(BODY)
         },
         {
-          message: 'Parsed entity count exceeds max entity count',
+          message:
+            'Parsed entity count exceeds max entity count\nLine: 0\nColumn: 4509\nChar: ;',
         }
       )
-      t.end()
     }
   )
 
-  t.test(
-    'should throw on billion laughs with only entity depth check',
-    t => {
+  test(
+    mode + 'should throw on billion laughs with only entity depth check',
+    () => {
       var parser = sax.parser(strictMode, {
         unparsedEntities: true,
         maxEntityCount: Number.MAX_SAFE_INTEGER,
       })
       parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
 
-      t.throws(
+      assert.throws(
         () => {
           parser.write(BODY)
         },
         {
-          message: 'Parsed entity depth exceeds max entity depth',
+          message:
+            'Parsed entity depth exceeds max entity depth\nLine: 0\nColumn: 100\nChar: ;',
         }
       )
-      t.end()
     }
   )
 }
