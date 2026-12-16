@@ -169,7 +169,12 @@ const plain = (data: any): any =>
     Object.entries(data).map(([k, v]) => [k, plain(v)])
   : data
 
-const run = (parser: any, chunks: string[], resume: boolean) => {
+const run = (
+  parser: any,
+  chunks: string[],
+  resume: boolean,
+  events: string[]
+) => {
   const log: string[] = []
   // After a write that throws, 1.8 gives an old character in the message
   // of an error at the end.
@@ -177,6 +182,8 @@ const run = (parser: any, chunks: string[], resume: boolean) => {
   let unqualified = false
   const add = (type: string, data: any) => {
     if (type === 'attribute' && !('prefix' in data)) unqualified = true
+    const attributes = Object.values(data?.attributes ?? {})
+    if (attributes.some(a => typeof a === 'string')) unqualified = true
     const entry = JSON.stringify([
       type,
       plain(data),
@@ -189,7 +196,7 @@ const run = (parser: any, chunks: string[], resume: boolean) => {
     ])
     log.push(stopped ? entry.replace(/Char: .(?=")/u, 'Char: ') : entry)
   }
-  for (const type of v1.EVENTS) {
+  for (const type of events) {
     parser['on' + type] = (data: unknown) => {
       add(type, data)
       if (type === 'error' && resume) parser.resume()
@@ -224,13 +231,19 @@ test(
       const strict = r() < 0.5
       const resume = r() < 0.8
       const small = r() < 0.2
+      // The parser does less if there is no handler.
+      const keep = r() < 0.5 ? 1 : r()
+      const events = v1.EVENTS.filter(
+        (type: string) => type === 'error' || r() < keep
+      )
 
       const max = v1.MAX_BUFFER_LENGTH
       if (small) v1.MAX_BUFFER_LENGTH = opt.maxBufferLength = 12
       const { log: expect, unqualified } = run(
         v1.parser(strict, { ...opt }),
         chunks,
-        resume
+        resume,
+        events
       )
       v1.MAX_BUFFER_LENGTH = max
 
@@ -248,7 +261,12 @@ test(
       if (unqualified && opt.xmlns) continue
       if (expect.some(e => e.includes('["uri",null]'))) continue
 
-      const { log: actual } = run(sax.parser(strict, opt), chunks, resume)
+      const { log: actual } = run(
+        sax.parser(strict, opt),
+        chunks,
+        resume,
+        events
+      )
       if (expect.join('\n') !== actual.join('\n')) {
         const at = expect.findIndex((e, i) => e !== actual[i])
         const i = at === -1 ? expect.length : at

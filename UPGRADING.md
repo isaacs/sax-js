@@ -34,6 +34,7 @@ parser.close()
 
 ## Other changes
 
+- In strict mode with no `onerror` handler, `close()` throws if the document is not complete. Version 1 said nothing.
 - Set the buffer limit with the `maxBufferLength` option. `sax.MAX_BUFFER_LENGTH` is now only its default value, and you can not set it.
 - `SAXParser` is a class, so it needs `new`. `sax.parser()` does not.
 - `parser.opt` is a copy of the options, and you can not change it. Version 1 added its defaults to your object.

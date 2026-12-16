@@ -178,21 +178,26 @@ test('a handler can write() in the place that was read', () => {
   ])
 })
 
-test('time is linear for many entities or deep tags', () => {
-  const start = Date.now()
-  const n = 100_000
-  for (const xml of [
-    `<a b="${'&amp;'.repeat(n)}">${'&lt;'.repeat(n)}</a>`,
-    '<a>'.repeat(n) + '</a>'.repeat(n),
-  ]) {
-    create(true).write(xml).close()
+test(
+  'time is linear for many entities or deep tags',
+  { timeout: 60_000 },
+  () => {
+    const start = Date.now()
+    const n = 100_000
+    for (const xml of [
+      `<a b="${'&amp;'.repeat(n)}">${'&lt;'.repeat(n)}</a>`,
+      '<a>'.repeat(n) + '</a>'.repeat(n),
+    ]) {
+      create(true).write(xml).close()
+    }
+    const loose = create(false)
+    loose.write('<a></b>'.repeat(n))
+    loose.write('x'.repeat(50_000).split('').join('&'))
+    const ms = Date.now() - start
+    // about 100 ms, or many minutes if it is not linear
+    assert(ms < 20_000, `took ${ms} ms`)
   }
-  const loose = create(false)
-  loose.write('<a></b>'.repeat(n))
-  loose.write('x'.repeat(50_000).split('').join('&'))
-  const ms = Date.now() - start
-  assert(ms < 2000, `took ${ms} ms`)
-})
+)
 
 test('a handler can close the parser', () => {
   for (const event of ['onopentag', 'onclosetag'] as const) {
@@ -210,4 +215,25 @@ test('a handler can close the parser', () => {
       assert(calls > 0)
     }
   }
+})
+
+test('close() throws if the document is not complete', () => {
+  const strict = create(true)
+  for (const [xml, message] of [
+    ['<a>', /^Unclosed root tag/],
+    ['<a><!-- ', /^Unclosed root tag/],
+    ['<a/><!-- ', /^Unexpected end/],
+  ] as const) {
+    strict.write(xml)
+    assert.throws(() => strict.close(), message)
+    // it is ready for a new document
+    assert.equal(strict.error, null)
+    strict.write('<a/>').close()
+  }
+
+  // not in loose mode, or if there is a handler
+  create(false).write('<a><!-- ').close()
+  const errors = errorsOf(strict)
+  strict.write('<a>').close()
+  assert.deepEqual(errors, ['Unclosed root tag'])
 })

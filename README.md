@@ -186,6 +186,8 @@ want. Bytes can be UTF-8 or UTF-16.
 
 `close` - Close the stream. Once closed, no more data may be written until
 it is done processing the buffer, which is signaled by the `end` event.
+In strict mode with no `error` handler, it throws if the document is not
+complete.
 
 `resume` - To gracefully handle errors, assign a listener to the `error`
 event. Then, when the error is taken care of, you can call `resume` to

@@ -8,6 +8,10 @@ import type {
   TagFor,
 } from './types.ts'
 
+// How much of the input to keep, to count its lines only if needed.
+const MAX_LATE_CHUNKS = 64
+const MAX_LATE_SIZE = 1024 * 1024
+
 /** The default for the `maxBufferLength` option. */
 export const MAX_BUFFER_LENGTH = 64 * 1024
 
@@ -109,6 +113,51 @@ const find = (buf: string, s: string, i: number) => {
   const n = buf.indexOf(s, i)
   return n === -1 ? buf.length : n
 }
+
+// Documents use the same few names many times. An object finds a key much
+// faster if it is the same string each time, and not a new slice of the
+// input. These are copies, because a slice keeps its whole chunk in memory.
+// A new name replaces an old one that has the same slot.
+const NAME_SLOTS = 1024
+const MAX_CACHED_NAME = 64
+const names: string[] = new Array(NAME_SLOTS).fill('')
+
+/** The engine's own copy of a string that is a key. */
+const keyOf = (s: string) => {
+  for (const key in { [s]: 0 }) return key
+  return s
+}
+
+const slotOf = (hash: number) => (hash ^ (hash >>> 10)) & (NAME_SLOTS - 1)
+
+const cacheName = (slot: number, name: string) => {
+  probes[slot] = name + '="'
+  return (names[slot] = keyOf(name))
+}
+
+// Elements often have the same attributes in the same order. So for each
+// name, keep the slot of the attribute that came after it the last time.
+// Then one search for `name="` can read it. The second half of `nextSlots`
+// is for the first attribute, by the hash of the tag name.
+const probes: string[] = new Array(NAME_SLOTS).fill('="')
+const nextSlots = new Uint16Array(NAME_SLOTS * 2)
+
+/** Change the case of a name, and remember the last results. */
+const caseChanger = (change: (name: string) => string) => {
+  const known = new Map<string, string>()
+  return (name: string) => {
+    let s = known.get(name)
+    if (s === undefined) {
+      s = change(name)
+      if (name.length > MAX_CACHED_NAME) return s
+      if (known.size === NAME_SLOTS) known.clear()
+      known.set(keyOf(name), (s = keyOf(s)))
+    }
+    return s
+  }
+}
+const toLower = caseChanger(name => name.toLowerCase())
+const toUpper = caseChanger(name => name.toUpperCase())
 
 // http://www.w3.org/TR/REC-xml/#NT-Char
 const isXmlChar = (n: number) =>
@@ -249,6 +298,7 @@ export class SAXParser<X extends boolean = false> {
   readonly #textopts: boolean
   readonly #trackPosition: boolean
   readonly #maxBuffer: number
+  readonly #maxTagDepth: number
   readonly #rootNS: Record<string, string>
 
   #state = BEGIN
@@ -264,6 +314,12 @@ export class SAXParser<X extends boolean = false> {
   #counted = 0
   #line = 0
   #lineStart = 0
+  // The last chunks, if their lines are not counted yet. The first is
+  // counted up to #lateFrom, and starts at the position #lateBase.
+  #late: string[] = []
+  #lateSize = 0
+  #lateFrom = 0
+  #lateBase = 0
 
   #received = 0
   #bufferCheck: number
@@ -284,6 +340,8 @@ export class SAXParser<X extends boolean = false> {
 
   #sawDoctype = false
   #quote = 0
+  // the index in nextSlots for the next attribute
+  #lastSlot = 0
   // with xmlns, the attributes wait for all namespaces of the tag
   #attribs: QualifiedAttribute[] = []
   // the names of the open tags, as they are in the input
@@ -312,6 +370,7 @@ export class SAXParser<X extends boolean = false> {
     this.#textopts = !!(opt?.trim || opt?.normalize)
     this.#trackPosition = opt?.position !== false
     this.#maxBuffer = this.opt.maxBufferLength!
+    this.#maxTagDepth = opt?.maxTagDepth || Infinity
     this.#bufferCheck = this.#maxBuffer
     this.#rootNS = Object.create({
       xml: XML_NAMESPACE,
@@ -346,15 +405,48 @@ export class SAXParser<X extends boolean = false> {
 
   #countLines(end: number) {
     if (!this.#trackPosition) return
-    const buf = this.#buf
-    let i = this.#counted
+    if (this.#late.length > 0) {
+      let from = this.#lateFrom
+      let base = this.#lateBase
+      for (const buf of this.#late) {
+        this.#countIn(buf, from, buf.length, base)
+        base += buf.length
+        from = 0
+      }
+      this.#late = []
+      this.#lateSize = 0
+    }
+    if (end > this.#counted) {
+      this.#countIn(this.#buf, this.#counted, end, this.#base)
+      this.#counted = end
+    }
+  }
+
+  #countIn(buf: string, i: number, end: number, base: number) {
     while (i < end) {
       i = buf.indexOf('\n', i) + 1
       if (i === 0 || i > end) break
       this.#line++
-      this.#lineStart = this.#base + i
+      this.#lineStart = base + i
     }
-    if (end > this.#counted) this.#counted = end
+  }
+
+  /** Keep a chunk to count its lines later, if there is space. */
+  #countLater(chunk: string) {
+    if (!this.#trackPosition) return true
+    if (
+      this.#late.length === MAX_LATE_CHUNKS ||
+      this.#lateSize + chunk.length > MAX_LATE_SIZE
+    ) {
+      return false
+    }
+    if (this.#late.length === 0) {
+      this.#lateFrom = this.#counted
+      this.#lateBase = this.#base
+    }
+    this.#late.push(chunk)
+    this.#lateSize += chunk.length
+    return true
   }
 
   /**
@@ -388,7 +480,13 @@ export class SAXParser<X extends boolean = false> {
     try {
       this.#parse(chunk as string)
     } finally {
-      this.#countLines(this.#i)
+      if (
+        outer !== '' ||
+        this.#i < (chunk as string).length ||
+        !this.#countLater(chunk as string)
+      ) {
+        this.#countLines(this.#i)
+      }
       this.#base += this.#i
       this.#buf = outer
       this.#i = this.#counted = 0
@@ -403,7 +501,12 @@ export class SAXParser<X extends boolean = false> {
     return this
   }
 
-  /** End the document. Then the parser is ready for a new one. */
+  /**
+   * End the document. Then the parser is ready for a new one.
+   *
+   * In strict mode with no `onerror` handler, this throws if the document is
+   * not complete.
+   */
   close(): this {
     return this.write(null)
   }
@@ -460,8 +563,10 @@ export class SAXParser<X extends boolean = false> {
       this.#decoder = null
       if (rest !== '') this.write(rest)
     }
+    let failure = this.error
     if (this.sawRoot && !this.closedRoot) {
       this.#strictFail('Unclosed root tag')
+      failure ??= this.error
     }
     if (
       this.#state !== BEGIN &&
@@ -469,12 +574,15 @@ export class SAXParser<X extends boolean = false> {
       this.#state !== TEXT
     ) {
       this.#error('Unexpected end')
+      failure ??= this.error
     }
     this.#flushText()
     this.closed = true
     this.onend?.(undefined)
     this.#reset()
     this.onready?.(undefined)
+    // There is no next write() to throw it.
+    if (failure && this.strict && !this.onerror) throw failure
     return this
   }
 
@@ -487,7 +595,8 @@ export class SAXParser<X extends boolean = false> {
     this.#entityDepth = 0
     this.#buf = ''
     this.#i = this.#base = this.#counted = 0
-    this.#line = this.#lineStart = 0
+    this.#line = this.#lineStart = this.#lateSize = 0
+    this.#late = []
     this.#received = 0
     this.#bufferCheck = this.#maxBuffer
     this.#comment = this.#sgmlDecl = this.#text = this.#tagName = ''
@@ -567,8 +676,8 @@ export class SAXParser<X extends boolean = false> {
   #fixCase(name: string) {
     return (
       this.strict ? name
-      : this.opt.lowercase ? name.toLowerCase()
-      : name.toUpperCase()
+      : this.opt.lowercase ? toLower(name)
+      : toUpper(name)
     )
   }
 
@@ -690,8 +799,7 @@ export class SAXParser<X extends boolean = false> {
     const tag = this.tag!
     tag.isSelfClosing = isSelfClosing
     this.sawRoot = true
-    const { maxTagDepth } = this.opt
-    if (maxTagDepth && this.tags.length >= maxTagDepth) {
+    if (this.tags.length >= this.#maxTagDepth) {
       this.#fatal('Max tag depth exceeded')
     }
     this.tags.push(tag)
@@ -886,17 +994,23 @@ export class SAXParser<X extends boolean = false> {
             i = this.#outsideText(buf, i)
             break
           }
-          if (lt < i) lt = buf.charCodeAt(i) === LT ? i : find(buf, '<', i)
-          if (amp < i) amp = find(buf, '&', i)
-          if (amp < lt) {
-            if (amp > i) this.#text += buf.slice(i, amp)
-            i = amp + 1
-            this.#state = TEXT_ENTITY
-            break
+          // Often a tag follows at once. Then do not search for the next &.
+          if (buf.charCodeAt(i) === LT) {
+            lt = i
+          } else {
+            if (lt < i) lt = find(buf, '<', i)
+            if (amp < i) amp = find(buf, '&', i)
+            if (amp < lt) {
+              if (amp > i) this.#text += buf.slice(i, amp)
+              i = amp + 1
+              this.#state = TEXT_ENTITY
+              break
+            }
+            const part = buf.slice(i, lt)
+            this.#text = this.#text === '' ? part : this.#text + part
+            i = lt
+            if (i === len) break
           }
-          if (lt > i) this.#text += buf.slice(i, lt)
-          i = lt
-          if (i === len) break
           i++
           this.#state = OPEN_WAKA
           this.startTagPosition = this.#base + i
@@ -936,9 +1050,18 @@ export class SAXParser<X extends boolean = false> {
 
         case OPEN_TAG: {
           const start = i
-          while (i < len && isBody((c = buf.charCodeAt(i)))) i++
-          if (i > start) this.#tagName += buf.slice(start, i)
+          let hash = 0
+          while (i < len && isBody((c = buf.charCodeAt(i)))) {
+            hash = (Math.imul(hash, 31) + c) | 0
+            i++
+          }
+          if (i > start) {
+            const part = buf.slice(start, i)
+            this.#tagName =
+              this.#tagName === '' ? part : this.#tagName + part
+          }
           if (i === len) break
+          this.#lastSlot = NAME_SLOTS + slotOf(hash)
           this.#i = ++i
           this.#startTag()
           if (c === GT) {
@@ -966,14 +1089,30 @@ export class SAXParser<X extends boolean = false> {
             else this.#strictFail('Invalid attribute name')
             break
           }
-          this.#attribName = this.#attribValue = ''
+          this.#attribValue = ''
+          const guess = nextSlots[this.#lastSlot]!
+          const probe = probes[guess]!
+          if (buf.startsWith(probe, i)) {
+            i += probe.length
+            this.#attribName = names[guess]!
+            this.#lastSlot = guess
+            this.#quote = DQUOTE
+            this.#state = ATTRIB_VALUE_QUOTED
+            quote = -1
+            break
+          }
+          this.#attribName = ''
           this.#state = ATTRIB_NAME
         // falls through
 
         case ATTRIB_NAME: {
           const start = i
-          while (i < len && isBody((c = buf.charCodeAt(i)))) i++
-          if (i > start) this.#attribName += buf.slice(start, i)
+          let hash = 0
+          while (i < len && isBody((c = buf.charCodeAt(i)))) {
+            hash = (Math.imul(hash, 31) + c) | 0
+            i++
+          }
+          if (i > start) this.#readAttribName(buf, start, i, hash)
           if (i === len) break
           this.#i = ++i
           if (c !== EQ) {
@@ -1020,7 +1159,11 @@ export class SAXParser<X extends boolean = false> {
             this.#state = ATTRIB_VALUE_ENTITY_Q
             break
           }
-          if (quote > i) this.#attribValue += buf.slice(i, quote)
+          if (quote > i) {
+            const part = buf.slice(i, quote)
+            this.#attribValue =
+              this.#attribValue === '' ? part : this.#attribValue + part
+          }
           i = quote
           if (i === len) break
           this.#i = ++i
@@ -1234,6 +1377,25 @@ export class SAXParser<X extends boolean = false> {
     this.#i = len
   }
 
+  #readAttribName(buf: string, start: number, end: number, hash: number) {
+    if (this.#attribName !== '' || end === buf.length) {
+      // a part of a name
+      this.#attribName += buf.slice(start, end)
+      return
+    }
+    const slot = slotOf(hash)
+    let name = names[slot]!
+    if (name.length !== end - start || !buf.startsWith(name, start)) {
+      name = buf.slice(start, end)
+      if (name.length <= MAX_CACHED_NAME) name = cacheName(slot, name)
+    }
+    this.#attribName = name
+    if (name.length <= MAX_CACHED_NAME) {
+      nextSlots[this.#lastSlot] = slot
+      this.#lastSlot = slot
+    }
+  }
+
   /** Text that is not inside the root tag. */
   #outsideText(buf: string, i: number) {
     const len = buf.length
@@ -1268,19 +1430,28 @@ export class SAXParser<X extends boolean = false> {
       this.#sgmlDecl = ''
       this.#state = SGML_DECL
       // Read the common ones at once, if they are complete.
-      if (buf.startsWith('--', i)) {
-        this.#comment = ''
-        this.#state = COMMENT
-        return i + 2
+      const next = i < buf.length ? buf.charCodeAt(i) : 0
+      if (next === DASH && buf.startsWith('--', i)) {
+        return this.#startComment(buf, i + 2)
       }
-      if (this.#doctype === '' && buf.startsWith('[CDATA[', i)) {
-        this.#i = i + 7
+      if (
+        next === LBRACKET &&
+        this.#doctype === '' &&
+        buf.startsWith('[CDATA[', i)
+      ) {
+        this.#i = i += 7
         this.#startCDATA()
-        return i + 7
+        const end = buf.indexOf(']]>', i)
+        if (end === -1 || this.#state !== CDATA) return i
+        this.#cdata = buf.slice(i, end)
+        this.#i = i = end + 3
+        this.#endCDATA()
+        return i
       }
     } else if (c === QUESTION) {
       this.#procInstName = this.#procInstBody = ''
       this.#state = PROC_INST
+      return this.#startProcInst(buf, i)
     } else if (!isSpace(c)) {
       this.#strictFail('Unencoded <')
       const spaces = this.#base + i - this.startTagPosition - 1
@@ -1388,6 +1559,51 @@ export class SAXParser<X extends boolean = false> {
     return false
   }
 
+  #startComment(buf: string, i: number) {
+    this.#comment = ''
+    this.#state = COMMENT
+    // Read it at once, if it is complete.
+    const end = buf.indexOf('--', i)
+    if (end === -1 || buf.charCodeAt(end + 2) !== GT) return i
+    this.#comment = buf.slice(i, end)
+    this.#i = end + 2
+    this.#endComment()
+    if (this.#state !== COMMENT_ENDED) return end + 2
+    this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
+    return end + 3
+  }
+
+  #startProcInst(buf: string, i: number) {
+    // Read it at once, if it is complete.
+    const end = buf.indexOf('?>', i)
+    if (end === -1) return i
+    if (!this.onprocessinginstruction && !buf.startsWith('xml', i)) {
+      this.#i = end + 2
+      this.#endProcInst('', '')
+      return end + 2
+    }
+    let nameEnd = i
+    let c = 0
+    while (nameEnd < end && !isSpace((c = buf.charCodeAt(nameEnd)))) {
+      if (c === QUESTION) return i
+      nameEnd++
+    }
+    const name = buf.slice(i, nameEnd)
+    i = nameEnd
+    while (i < end && isSpace(buf.charCodeAt(i))) i++
+    this.#i = end + 2
+    this.#endProcInst(name, buf.slice(i, end))
+    return end + 2
+  }
+
+  #endProcInst(name: string, body: string) {
+    this.#procInstName = this.#procInstBody = ''
+    this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
+    if (name === 'xml') this.#checkEncoding(body)
+    this.#flushText()
+    this.onprocessinginstruction?.({ name, body })
+  }
+
   #endComment() {
     let comment = this.#comment
     this.#comment = ''
@@ -1451,13 +1667,7 @@ export class SAXParser<X extends boolean = false> {
         c = buf.charCodeAt(i)
         this.#i = ++i
         if (c === GT) {
-          const name = this.#procInstName
-          const body = this.#procInstBody
-          this.#procInstName = this.#procInstBody = ''
-          this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
-          if (name === 'xml') this.#checkEncoding(body)
-          this.#flushText()
-          this.onprocessinginstruction?.({ name, body })
+          this.#endProcInst(this.#procInstName, this.#procInstBody)
         } else if (c === QUESTION) {
           this.#procInstBody += '?'
         } else {
