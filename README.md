@@ -26,6 +26,26 @@ the browser or other CommonJS implementations.
 - A Schema-Aware XSD Thing - Schemas are an exercise in fetishistic
   masochism.
 - A DTD-aware Thing - Fetching DTDs is a much bigger job.
+- Hardened against malicious input. Use only on XML that you are
+  sure is safe to parse, and not trying to harm you.
+
+
+> [!CAUTION]
+>
+> ## Not hardened against malicious input
+>
+> While efforts are made to correctly parse XML input, even
+> accidentally invalid XML input, this library is **NOT**
+> hardened against _malicious_ input. If you accept XML from
+> untrusted sources, this library is **NOT** designed to protect
+> you.
+>
+> Malicious input can cause errors to be thrown (including errors
+> that may crash the process) or potentially send the parser into
+> pathological performance behavior.
+>
+> Be mindful about the XML you parse with programs using this
+> library.
 
 ## Regarding `<!DOCTYPE`s and `<!ENTITY`s
 
