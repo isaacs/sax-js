@@ -150,7 +150,9 @@ Settings supported:
   in loose mode, rather than uppercasing them.
 - `xmlns` - Boolean. If true, then namespaces are supported.
 - `position` - Boolean. If false, then don't track line/col/position.
-  Default: `true`.
+  Default: `true`. Without it, parsing is up to about 10% faster, and 2% on
+  average in [the benchmarks](./bench/README.md). But `line`, `column` and
+  `position` are always 0, and error messages do not say where the error is.
 - `strictEntities` - Boolean. If true, only parse [predefined XML
   entities](http://www.w3.org/TR/REC-xml/#sec-predefined-ent)
   (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`)

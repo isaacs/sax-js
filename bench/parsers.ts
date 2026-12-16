@@ -120,6 +120,11 @@ export const parsers: Adapter[] = [
   { name: 'sax 1.8', input: 'string', load: saxV1(true, {}) },
   { name: 'sax v2', input: 'string', load: saxV2(true, {}) },
   {
+    name: 'sax v2, no position',
+    input: 'string',
+    load: saxV2(true, { position: false }),
+  },
+  {
     name: 'sax v2, CommonJS',
     input: 'string',
     load: saxV2(true, {}, 'commonjs'),
