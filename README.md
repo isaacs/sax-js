@@ -111,7 +111,8 @@ Pass the following arguments to the parser function. All are optional.
 
 `strict` - Boolean. Whether or not to be a jerk. Default: `false`.
 
-`opt` - Object bag of settings regarding string formatting. All default to `false`.
+`opt` - Object bag of settings regarding string formatting. All default to `false`,
+unless noted below.
 
 Settings supported:
 
@@ -122,6 +123,7 @@ Settings supported:
   in loose mode, rather than uppercasing them.
 - `xmlns` - Boolean. If true, then namespaces are supported.
 - `position` - Boolean. If false, then don't track line/col/position.
+  Default: `true`.
 - `strictEntities` - Boolean. If true, only parse [predefined XML
   entities](http://www.w3.org/TR/REC-xml/#sec-predefined-ent)
   (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`)
@@ -131,6 +133,16 @@ Settings supported:
 - `maxTagDepth` - Number. The maximum number of tags that can be open at
   the same time. A tag past the limit emits an `error` event, and then
   `write` throws. No limit by default.
+- `unparsedEntities` - Boolean. If true, then parse the value of each
+  entity as XML, so that it can contain tags and other entities. This does
+  not apply to the predefined XML entities.
+- `maxEntityCount` - Number. The maximum number of entities to parse in a
+  document, including entities inside other entities. Only used with
+  `unparsedEntities`. An entity past the limit emits an `error` event, and
+  then `write` throws. Default: `512`.
+- `maxEntityDepth` - Number. The maximum depth of entities inside other
+  entities. Only used with `unparsedEntities`. An entity past the limit
+  emits an `error` event, and then `write` throws. Default: `4`.
 
 ## Methods
 
