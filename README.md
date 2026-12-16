@@ -128,6 +128,9 @@ Settings supported:
 - `unquotedAttributeValues` - Boolean. If true, then unquoted
   attribute values are allowed. Defaults to `false` when `strict`
   is true, `true` otherwise.
+- `maxTagDepth` - Number. The maximum number of tags that can be open at
+  the same time. A tag past the limit emits an `error` event, and then
+  `write` throws. No limit by default.
 
 ## Methods
 
