@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('processing instruction that ends with ?', () => {
-  require(__dirname).test({
+  check({
     xml: '<r><?Is this legal XML??><?Is this legal XML? ?></r>',
     expect: [
       ['opentagstart', { name: 'R', attributes: {} }],

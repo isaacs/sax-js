@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // https://github.com/isaacs/sax-js/issues/49
 test('issue 49 #1', () => {
-  require(__dirname).test({
+  check({
     xml: '<xml><script>hello world</script></xml>',
     expect: [
       ['opentagstart', { name: 'xml', attributes: {} }],
@@ -22,7 +23,7 @@ test('issue 49 #1', () => {
 })
 
 test('issue 49 #2', () => {
-  require(__dirname).test({
+  check({
     xml: '<xml><script><![CDATA[hello world]]></script></xml>',
     expect: [
       ['opentagstart', { name: 'xml', attributes: {} }],

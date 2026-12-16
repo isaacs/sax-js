@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('cdata fake end, one character at a time', () => {
-  var p = require(__dirname).test({
+  var p = check({
     expect: [
       ['opentagstart', { name: 'R', attributes: {} }],
       ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],
@@ -19,7 +20,7 @@ test('cdata fake end, one character at a time', () => {
 })
 
 test('cdata fake end, one write', () => {
-  var p2 = require(__dirname).test({
+  var p2 = check({
     expect: [
       ['opentagstart', { name: 'R', attributes: {} }],
       ['opentag', { name: 'R', attributes: {}, isSelfClosing: false }],

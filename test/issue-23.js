@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('issue 23', () => {
-  require(__dirname).test({
+  check({
     xml:
       '<compileClassesResponse>' +
       '<result>' +

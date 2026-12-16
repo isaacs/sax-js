@@ -1,6 +1,5 @@
-const { test } = require('ubqtest')
-
-var t = require(__dirname)
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // should be the same both ways.
 var xmls = [
@@ -82,7 +81,7 @@ var expected = [ex1, ex2]
 
 xmls.forEach(function (x, i) {
   test('xmlns issue 41: ' + x, () => {
-    t.test({
+    check({
       xml: x,
       expect: expected[i],
       strict: true,

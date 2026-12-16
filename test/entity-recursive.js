@@ -1,10 +1,11 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
-var sax = require('../')
+import * as sax from '../src/index.ts'
 sax.ENTITIES.attr = '1'
 sax.ENTITIES.text = '2.&attr;'
 test('entity recursive', () => {
-  require(__dirname).test({
+  check({
     opt: { unparsedEntities: true },
     xml: `<A>&text;</A>`,
     expect: [

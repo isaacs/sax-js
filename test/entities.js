@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('entities', () => {
-  require(__dirname).test({
+  check({
     xml:
       '<r>&rfloor; ' +
       '&spades; &copy; &rarr; &amp; ' +

@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('trailing attribute no value', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attrib>',
     expect: [
       ['opentagstart', { name: 'ROOT', attributes: {} }],

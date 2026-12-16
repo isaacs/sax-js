@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 // `{ __proto__: x }` sets the prototype, so compare entries instead
 const parse = (strict, xmlns, xml) => {

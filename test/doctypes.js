@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // with entity
 test('doctypes: with entity', () => {
-  require(__dirname).test({
+  check({
     xml: '<!DOCTYPE svg [ <!ENTITY ns_graphs "http://ns.adobe.com/Graphs/1.0/"> ]><svg></svg>',
     expect: [
       [
@@ -18,7 +19,7 @@ test('doctypes: with entity', () => {
 
 // with comment
 test('doctypes: with comment', () => {
-  require(__dirname).test({
+  check({
     xml: "<!DOCTYPE svg [<!--comment with ' and ] symbols-->]><svg></svg>",
     expect: [
       ['comment', "comment with ' and ] symbols"],
@@ -32,7 +33,7 @@ test('doctypes: with comment', () => {
 
 // with entity and comment
 test('doctypes: with entity and comment', () => {
-  require(__dirname).test({
+  check({
     xml: '<!DOCTYPE svg [<!--comment with \' and ] symbols--> <!ENTITY ns_graphs "http://ns.adobe.com/Graphs/1.0/"> ]><svg></svg>',
     expect: [
       ['comment', "comment with ' and ] symbols"],
@@ -49,7 +50,7 @@ test('doctypes: with entity and comment', () => {
 
 // with empty doctype
 test('doctypes: with empty doctype', () => {
-  require(__dirname).test({
+  check({
     xml: '<!DOCTYPE svg []><svg></svg>',
     expect: [
       ['doctype', ' svg []'],
@@ -62,7 +63,7 @@ test('doctypes: with empty doctype', () => {
 
 // with processing instruction
 test('with processing instruction, loose', () => {
-  require(__dirname).test({
+  check({
     xml: '<!DOCTYPE svg [<!ENTITY e "v"><?pi x?>]><svg><!--c-->text</svg>',
     expect: [
       ['processinginstruction', { name: 'pi', body: 'x' }],
@@ -78,7 +79,7 @@ test('with processing instruction, loose', () => {
 
 // with processing instruction, strict
 test('with processing instruction, strict', () => {
-  require(__dirname).test({
+  check({
     xml: '<!DOCTYPE svg [<?pi x?><!ENTITY e "v">]><svg><!--c-->text</svg>',
     strict: true,
     expect: [

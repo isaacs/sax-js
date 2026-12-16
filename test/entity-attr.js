@@ -1,9 +1,10 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
-var sax = require('../')
+import * as sax from '../src/index.ts'
 sax.ENTITIES.elem = '<B/>'
 test('entity attr', () => {
-  require(__dirname).test({
+  check({
     opt: { unparsedEntities: true },
     xml: `<A ATTR="&elem;"/>`,
     expect: [

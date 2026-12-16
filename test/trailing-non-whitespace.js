@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('trailing non whitespace', () => {
-  require(__dirname).test({
+  check({
     xml: '<span>Welcome,</span> to monkey land',
     expect: [
       [

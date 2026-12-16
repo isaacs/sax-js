@@ -1,8 +1,9 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import { test as check } from './index.js'
+import * as sax from '../src/index.ts'
 
 test('duplicate attribute', () => {
-  require(__dirname).test({
+  check({
     xml: '<span id="hello" id="there"></span>',
     expect: [
       [

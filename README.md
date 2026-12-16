@@ -2,8 +2,11 @@
 
 A sax-style parser for XML and HTML.
 
-Designed with [node](http://nodejs.org/) in mind, but should work fine in
-the browser or other CommonJS implementations.
+It has no dependencies, and only uses features that are built into
+JavaScript. It works in browsers, Node.js, Deno, Bun, and others. You can
+load it with `import` or `require()`, and it has TypeScript types.
+
+To upgrade from version 1, see [UPGRADING.md](./UPGRADING.md).
 
 ## What This Is
 
@@ -28,7 +31,6 @@ the browser or other CommonJS implementations.
 - A DTD-aware Thing - Fetching DTDs is a much bigger job.
 - Hardened against malicious input. Use only on XML that you are
   sure is safe to parse, and not trying to harm you.
-
 
 > [!CAUTION]
 >
@@ -61,49 +63,74 @@ through unmolested.
 
 ## Usage
 
-```javascript
-var sax = require('./lib/sax'),
-  strict = true, // set to false for html-mode
-  parser = sax.parser(strict)
+```js
+import { parser } from 'sax'
 
-parser.onerror = function (e) {
-  // an error happened.
+const strict = true // set to false for html-mode
+const p = parser(strict)
+
+p.onerror = er => {
+  // an error happened. To continue after it, call p.resume()
 }
-parser.ontext = function (t) {
-  // got some text.  t is the string of text.
+p.ontext = text => {
+  // got some text. A string.
 }
-parser.onopentag = function (node) {
-  // opened a tag.  node has "name" and "attributes"
+p.onopentag = tag => {
+  // opened a tag. It has "name" and "attributes"
 }
-parser.onattribute = function (attr) {
-  // an attribute.  attr has "name" and "value"
+p.onattribute = attribute => {
+  // an attribute. It has "name" and "value"
 }
-parser.onend = function () {
-  // parser stream is done, and ready to have more stuff written to it.
+p.onend = () => {
+  // the document ended, and the parser is ready for a new one
 }
 
-parser.write('<xml>Hello, <who name="world">world</who>!</xml>').close()
-
-// stream usage
-// takes the same options as the parser
-var saxStream = require('sax').createStream(strict, options)
-saxStream.on('error', function (e) {
-  // unhandled errors will throw, since this is a proper node
-  // event emitter.
-  console.error('error!', e)
-  // clear the error
-  this._parser.error = null
-  this._parser.resume()
-})
-saxStream.on('opentag', function (node) {
-  // same object as above
-})
-// pipe is supported, and it's readable/writable
-// same chunks coming in also go out.
-fs.createReadStream('file.xml')
-  .pipe(saxStream)
-  .pipe(fs.createWriteStream('file-copy.xml'))
+p.write('<xml>Hello, <who name="world">world</who>!</xml>').close()
 ```
+
+### Web Streams
+
+`SAXStream` is a `WritableStream` of strings or bytes. It takes the same
+arguments and has the same handlers as the parser.
+
+```js
+import { SAXStream } from 'sax'
+
+const stream = new SAXStream(true)
+stream.onopentag = tag => console.log(tag.name)
+
+const response = await fetch('https://example.com/feed.xml')
+await response.body.pipeTo(stream)
+```
+
+If you set `onerror`, then the stream continues after an error. If you do
+not, or if the handler throws, then the stream fails, and the promise of
+`pipeTo()` rejects.
+
+### Iterate over events
+
+`events(source, options)` gives arrays of events, one array for each chunk
+of the source. The source can be a string, a `ReadableStream`, or anything
+that you can iterate, such as a Node.js stream.
+
+```js
+import { events } from 'sax'
+
+const response = await fetch('https://example.com/feed.xml')
+for await (const list of events(response.body, {
+  strict: true,
+  events: ['opentag', 'text'],
+})) {
+  for (const { type, data } of list) {
+    if (type === 'opentag') console.log(data.name)
+    else console.log(data)
+  }
+}
+```
+
+The options are the same as for the parser, and also `strict`, and `events`
+to choose the events. The fewer events, the faster it is. It throws the
+first error, after the events that come before it.
 
 ## Arguments
 
@@ -133,6 +160,13 @@ Settings supported:
 - `maxTagDepth` - Number. The maximum number of tags that can be open at
   the same time. A tag past the limit emits an `error` event, and then
   `write` throws. No limit by default.
+- `maxBufferLength` - Number. The maximum number of characters to keep
+  between writes, for a token that is not complete. Longer text, CDATA and
+  scripts are emitted in parts. For other tokens, it is an error. Default:
+  `65536`.
+- `noscript` - Boolean. In loose mode, `<script>` tags emit a `script`
+  event, and their contents are not read as XML. If true, then they are the
+  same as other tags.
 - `unparsedEntities` - Boolean. If true, then parse the value of each
   entity as XML, so that it can contain tags and other entities. This does
   not apply to the predefined XML entities.
@@ -146,8 +180,9 @@ Settings supported:
 
 ## Methods
 
-`write` - Write bytes onto the stream. You don't have to do this all at
-once. You can keep writing as much as you want.
+`write` - Read the next part of the document, a string or a `Uint8Array`.
+You don't have to do this all at once. You can keep writing as much as you
+want. Bytes can be UTF-8 or UTF-16.
 
 `close` - Close the stream. Once closed, no more data may be written until
 it is done processing the buffer, which is signaled by the `end` event.
@@ -183,9 +218,6 @@ All events emit with a single argument. To listen to an event, assign a
 function to `on<eventname>`. Functions get executed in the this-context of
 the parser object. The list of supported events are also in the exported
 `EVENTS` array.
-
-When using the stream interface, assign handlers using the EventEmitter
-`on` function in the normal fashion.
 
 `error` - Indication that something bad happened. The error will be hanging
 out on `parser.error`, and must be deleted before parsing can continue. By
@@ -248,9 +280,8 @@ signal the end of a namespace binding.
 `ready` - Indication that the stream has reset, and is ready to be written
 to.
 
-`noscript` - In non-strict mode, `<script>` tags trigger a `"script"`
-event, and their contents are not checked for special xml characters.
-If you pass `noscript: true`, then this behavior is suppressed.
+`script` - In loose mode, the text in a `<script>` tag, unless the
+`noscript` option is set. Argument: string.
 
 ## Reporting Problems
 

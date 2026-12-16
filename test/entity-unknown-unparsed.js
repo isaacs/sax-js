@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 test('loose: an unknown entity is text with unparsedEntities', () => {
   for (const entity of ['&nope;', '&#0;']) {

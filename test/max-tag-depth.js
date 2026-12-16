@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 var message = /^Max tag depth exceeded/
 
@@ -40,15 +40,15 @@ for (const strict of [true, false]) {
   })
 }
 
-test('a stream stops at the limit', () => {
-  var stream = sax.createStream(true, { maxTagDepth: 2 })
+test('a stream stops at the limit', async () => {
+  var stream = new sax.SAXStream(true, { maxTagDepth: 2 })
   var errors = []
-  stream.on('error', er => {
+  stream.onerror = er => {
     errors.push(er.message)
-  })
-  assert.throws(() => stream.write('<a><b><c><d>'), message)
+  }
+  await assert.rejects(stream.getWriter().write('<a><b><c><d>'), message)
   assert.equal(errors.length, 1)
-  assert.equal(stream._parser.tags.length, 2)
+  assert.equal(stream.parser.tags.length, 2)
 })
 
 test('there is no limit by default', () => {

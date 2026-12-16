@@ -1,11 +1,12 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
-var sax = require('../lib/sax')
+import * as sax from '../src/index.ts'
 sax.ENTITIES.entity_reference = '<text>entity reference</text>'
 sax.ENTITIES.escaped_entity_reference =
   '&lt;text&gt;escaped entity reference&lt;/text&gt;'
 test('unparsed entities predefind in custom', () => {
-  require(__dirname).test({
+  check({
     opt: { unparsedEntities: true },
     xml:
       '<svg>' +

@@ -1,5 +1,5 @@
-var sax = require('../lib/sax')
-const { assert, test } = require('ubqtest')
+import * as sax from '../src/index.ts'
+import { assert, test } from 'ubqtest'
 
 function testPosition(chunks, expectedEvents) {
   var parser = sax.parser()

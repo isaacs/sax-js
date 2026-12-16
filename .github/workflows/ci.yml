@@ -49,3 +49,6 @@ jobs:
 
       - name: Run Tests
         run: npm test
+
+      - name: Build
+        run: npm run build

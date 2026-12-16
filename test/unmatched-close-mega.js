@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 // Parse time must grow linearly with the number of unmatched close tags.
 // Linear parsing takes a few ms. Quadratic parsing takes many seconds.

@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('xmlns rebinding', () => {
-  require(__dirname).test({
+  check({
     xml:
       '<root xmlns:x="x1" xmlns:y="y1" x:a="x1" y:a="y1">' +
       '<rebind xmlns:x="x2">' +

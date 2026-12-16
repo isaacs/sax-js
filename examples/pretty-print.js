@@ -1,76 +1,32 @@
-var sax = require('../lib/sax'),
-  printer = sax.createStream(false, { lowercasetags: true, trim: true }),
-  fs = require('fs')
+// usage: node examples/pretty-print.js file.xml
+import { createReadStream } from 'node:fs'
+import { Readable } from 'node:stream'
+import { SAXStream } from 'sax'
 
-function entity(str) {
-  return str.replace('"', '&quot;')
-}
+const file = process.argv[2]
+if (!file) throw new Error('usage: node pretty-print.js file.xml')
 
-printer.tabstop = 2
-printer.level = 0
-printer.indent = function () {
-  print('\n')
-  for (var i = this.level; i > 0; i--) {
-    for (var j = this.tabstop; j > 0; j--) {
-      print(' ')
-    }
-  }
-}
-printer.on('opentag', function (tag) {
-  this.indent()
-  this.level++
-  print('<' + tag.name)
-  for (var i in tag.attributes) {
-    print(' ' + i + '="' + entity(tag.attributes[i]) + '"')
-  }
-  print('>')
-})
+const escape = s =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
-printer.on('text', ontext)
-printer.on('doctype', ontext)
-function ontext(text) {
-  this.indent()
-  print(text)
-}
+let level = 0
+const print = s => console.log('  '.repeat(level) + s)
 
-printer.on('closetag', function (tag) {
-  this.level--
-  this.indent()
-  print('</' + tag + '>')
-})
-
-printer.on('cdata', function (data) {
-  this.indent()
-  print('<![CDATA[' + data + ']]>')
-})
-
-printer.on('comment', function (comment) {
-  this.indent()
-  print('<!--' + comment + '-->')
-})
-
-printer.on('error', function (error) {
-  console.error(error)
-  throw error
-})
-
-if (!process.argv[2]) {
-  throw new Error(
-    'Please provide an xml file to prettify\n' +
-      'TODO: read from stdin or take a file'
+const printer = new SAXStream(false, { lowercase: true, trim: true })
+printer.onopentag = tag => {
+  const attributes = Object.entries(tag.attributes)
+  print(
+    `<${tag.name}${attributes.map(([k, v]) => ` ${k}="${escape(v)}"`).join('')}>`
   )
+  level++
 }
-var xmlfile = require('path').join(process.cwd(), process.argv[2])
-var fstr = fs.createReadStream(xmlfile, { encoding: 'utf8' })
-
-function print(c) {
-  if (!process.stdout.write(c)) {
-    fstr.pause()
-  }
+printer.onclosetag = name => {
+  level--
+  print(`</${name}>`)
 }
+printer.ontext = text => print(escape(text))
+printer.oncdata = data => print(`<![CDATA[${data}]]>`)
+printer.oncomment = comment => print(`<!--${comment}-->`)
+printer.ondoctype = doctype => print(`<!DOCTYPE${doctype}>`)
 
-process.stdout.on('drain', function () {
-  fstr.resume()
-})
-
-fstr.pipe(printer)
+await Readable.toWeb(createReadStream(file)).pipeTo(printer)

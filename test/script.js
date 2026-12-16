@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('script', () => {
-  require(__dirname).test({
+  check({
     xml: "<html><head><script>if (1 < 0) { console.log('elo there'); }</script></head></html>",
     expect: [
       [

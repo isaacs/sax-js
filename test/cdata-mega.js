@@ -1,6 +1,6 @@
-var process = require('process')
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import process from 'node:process'
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 test('cdata-mega', () => {
   var bytesInMiB = 1024 * 1024

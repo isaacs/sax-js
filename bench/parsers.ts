@@ -19,6 +19,14 @@ export class Result {
     this.nameLength += name.length
     for (const key in attributes) this.attr(key, attributes[key]!)
   }
+  openQualified(
+    name: string,
+    attributes: Record<string, { value: string }>
+  ) {
+    this.opens++
+    this.nameLength += name.length
+    for (const key in attributes) this.attr(key, attributes[key]!.value)
+  }
   attr(name: string, value: string) {
     this.attrs++
     this.nameLength += name.length
@@ -47,10 +55,27 @@ export interface Adapter {
 const saxV1 =
   (strict: boolean, opt: object): Adapter['load'] =>
   async () => {
-    const sax = require('./sax-v1.cjs')
+    const sax = require('sax-v1')
     return (chunks, r) => {
       const p = sax.parser(strict, opt)
       p.onopentag = (t: any) => r.open(t.name, t.attributes)
+      p.onclosetag = (n: string) => r.close(n)
+      p.ontext = p.oncdata = (s: string) => r.text(s)
+      for (const c of chunks) p.write(c)
+      p.close()
+    }
+  }
+
+const saxV2 =
+  (strict: boolean, opt: object, dialect = 'esm'): Adapter['load'] =>
+  async () => {
+    const sax = await import(`../dist/${dialect}/index.js`)
+    return (chunks, r) => {
+      const p = sax.parser(strict, opt)
+      p.onopentag = (t: any) =>
+        'ns' in t ?
+          r.openQualified(t.name, t.attributes)
+        : r.open(t.name, t.attributes)
       p.onclosetag = (n: string) => r.close(n)
       p.ontext = p.oncdata = (s: string) => r.text(s)
       for (const c of chunks) p.write(c)
@@ -93,22 +118,23 @@ const easysax =
 
 export const parsers: Adapter[] = [
   { name: 'sax 1.8', input: 'string', load: saxV1(true, {}) },
+  { name: 'sax v2', input: 'string', load: saxV2(true, {}) },
   {
-    name: 'v2 prototype',
+    name: 'sax v2, CommonJS',
     input: 'string',
-    skips: 'loose mode, xmlns, options',
-    load: async () => {
-      const { Prototype } = await import('./prototype.ts')
-      return (chunks, r) => {
-        const p = new Prototype()
-        p.onopentag = t => r.open(t.name, t.attributes)
-        p.onclosetag = n => r.close(n)
-        p.ontext = p.oncdata = s => r.text(s)
-        for (const c of chunks) p.write(c)
-        p.close()
-      }
-    },
+    load: saxV2(true, {}, 'commonjs'),
   },
+  {
+    name: 'sax v2, xmlns',
+    input: 'string',
+    load: saxV2(true, { xmlns: true }),
+  },
+  {
+    name: 'sax v2, loose',
+    input: 'string',
+    load: saxV2(false, { lowercase: true }),
+  },
+  { name: 'sax v2, bytes', input: 'bytes', load: saxV2(true, {}) },
   {
     name: 'sax 1.8, no position',
     input: 'string',

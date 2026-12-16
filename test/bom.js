@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // BOM at the very begining of the stream should be ignored
 test('bom: BOM at the very begining of the stream should be ignored', () => {
-  require(__dirname).test({
+  check({
     xml: '\uFEFF<P></P>',
     expect: [
       ['opentagstart', { name: 'P', attributes: {} }],
@@ -14,7 +15,7 @@ test('bom: BOM at the very begining of the stream should be ignored', () => {
 
 // In all other places it should be consumed
 test('bom: In all other places it should be consumed', () => {
-  require(__dirname).test({
+  check({
     xml: '\uFEFF<P BOM="\uFEFF">\uFEFFStarts and ends with BOM\uFEFF</P>',
     expect: [
       ['opentagstart', { name: 'P', attributes: {} }],
@@ -31,7 +32,7 @@ test('bom: In all other places it should be consumed', () => {
 
 // BOM after a whitespace is an error
 test('bom: BOM after a whitespace is an error', () => {
-  require(__dirname).test({
+  check({
     xml: ' \uFEFF<P></P>',
     expect: [
       [
@@ -49,7 +50,7 @@ test('bom: BOM after a whitespace is an error', () => {
 
 // There is only one BOM allowed at the start
 test('bom: There is only one BOM allowed at the start', () => {
-  require(__dirname).test({
+  check({
     xml: '\uFEFF\uFEFF<P></P>',
     expect: [
       [

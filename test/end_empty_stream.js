@@ -1,12 +1,12 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
-test('end empty stream', () => {
-  var saxStream = sax.createStream()
+test('end empty stream', async () => {
+  var stream = new sax.SAXStream()
   var ended = false
-  saxStream.on('end', function () {
+  stream.onend = () => {
     ended = true
-  })
-  saxStream.end()
+  }
+  await stream.getWriter().close()
   assert(ended)
 })

@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // https://github.com/isaacs/sax-js/issues/303
 test('quoted SGML declaration: double quotes', () => {
-  require(__dirname).test({
+  check({
     xml: '<!ENTITY "x"> <a></a>',
     expect: [
       ['sgmldeclaration', 'ENTITY "x"'],
@@ -16,7 +17,7 @@ test('quoted SGML declaration: double quotes', () => {
 })
 
 test('quoted SGML declaration: single quotes', () => {
-  require(__dirname).test({
+  check({
     xml: "<!ENTITY 'x'> <a></a>",
     expect: [
       ['sgmldeclaration', "ENTITY 'x'"],
@@ -30,7 +31,7 @@ test('quoted SGML declaration: single quotes', () => {
 })
 
 test('quoted SGML declaration: close bracket inside quotes', () => {
-  require(__dirname).test({
+  check({
     xml: '<!ENTITY "a>b"> <a></a>',
     expect: [
       ['sgmldeclaration', 'ENTITY "a>b"'],
@@ -44,7 +45,7 @@ test('quoted SGML declaration: close bracket inside quotes', () => {
 })
 
 test('quoted SGML declaration: loose mode', () => {
-  require(__dirname).test({
+  check({
     xml: '<!ENTITY "x"> <a></a>',
     expect: [
       ['sgmldeclaration', 'ENTITY "x"'],

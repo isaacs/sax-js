@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('cdata', () => {
-  require(__dirname).test({
+  check({
     xml: '<r><![CDATA[ this is character data  ]]></r>',
     expect: [
       ['opentagstart', { name: 'R', attributes: {} }],

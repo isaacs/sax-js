@@ -1,0 +1,49 @@
+# Upgrade from version 1 to version 2
+
+If you use `sax.parser()` and the `on...` handlers, then most programs need no change. The handlers have the same names, get the same data, and run in the same order. The tests compare random documents with version 1.8 to check this.
+
+## Streams
+
+`sax.createStream()` is gone. Use `SAXStream`, which is a standard `WritableStream`.
+
+```js
+// version 1
+const stream = sax.createStream(true, options)
+stream.on('opentag', tag => {})
+stream.on('error', er => {})
+fs.createReadStream('file.xml').pipe(stream)
+
+// version 2
+const stream = new sax.SAXStream(true, options)
+stream.onopentag = tag => {}
+stream.onerror = er => {}
+await Readable.toWeb(fs.createReadStream('file.xml')).pipeTo(stream)
+```
+
+- There is one handler for each event. There is no `on()`, `once()` or `removeListener()`.
+- The stream is not readable. To copy the input to a second place, use `tee()` on the source.
+- The parser is `stream.parser`, not `stream._parser`.
+
+You can also use the parser with no stream:
+
+```js
+for await (const chunk of fs.createReadStream('file.xml'))
+  parser.write(chunk)
+parser.close()
+```
+
+## Other changes
+
+- Set the buffer limit with the `maxBufferLength` option. `sax.MAX_BUFFER_LENGTH` is now only its default value, and you can not set it.
+- `SAXParser` is a class, so it needs `new`. `sax.parser()` does not.
+- `parser.opt` is a copy of the options, and you can not change it. Version 1 added its defaults to your object.
+- The internal fields of the parser are gone, such as `state`, `textNode`, `tagName`, `attribList`, `q` and `c`. So is `sax.STATE`. `position`, `line` and `column` are read-only.
+- Types are included. Remove `@types/sax`.
+- The file `lib/sax.js` is gone. Load `sax`. To use it in a page with no build tool, load it as a module.
+
+## Bugs fixed that can change what you get
+
+- A `<!DOCTYPE>` no longer turns off the buffer limit.
+- With `xmlns`, an attribute with no value (`<a b c="d">`) has the same fields as others. Before, it was a string in `tag.attributes`.
+- With `xmlns`, names such as `constructor` are not namespace prefixes, unless the document declares them.
+- `parser.write()` reads bytes that are split in the middle of a character. In strict mode, it reports an XML declaration that names a different encoding than the bytes have.

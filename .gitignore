@@ -1,3 +1,5 @@
 .*.swp
 /node_modules
 /.tap
+/dist
+/.tshy

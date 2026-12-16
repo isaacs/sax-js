@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('xmlns xml default prefix attribute', () => {
-  require(__dirname).test({
+  check({
     xml: "<root xml:lang='en'/>",
     expect: [
       [

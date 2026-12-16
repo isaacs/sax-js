@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 var ENTITIES = {
   a0: 'A',
@@ -22,22 +22,22 @@ var limits = [
 for (const { opt, message } of limits) {
   const name = Object.keys(opt)[0]
   for (const body of ['<r>&a3;</r>', '<r x="&a3;"/>', '<r x=b&a3; />']) {
-    test(name + ' stops a stream: ' + body, () => {
-      var stream = sax.createStream(false, {
+    test(name + ' stops a stream: ' + body, async () => {
+      var stream = new sax.SAXStream(false, {
         unparsedEntities: true,
         ...opt,
       })
-      Object.assign(stream._parser.ENTITIES, ENTITIES)
+      Object.assign(stream.parser.ENTITIES, ENTITIES)
       var errors = []
-      stream.on('error', er => {
+      stream.onerror = er => {
         errors.push(er.message)
-      })
-      assert.throws(() => stream.write(body), message)
+      }
+      var writer = stream.getWriter()
+      await assert.rejects(writer.write(body), message)
       assert.equal(errors.length, 1)
       assert.match(errors[0], message)
-      assert(stream._parser.entityCount <= 11)
-      // no more data, until a call to resume()
-      assert.throws(() => stream.write('x'), message)
+      assert(stream.parser.entityCount <= 11)
+      await assert.rejects(writer.write('x'), message)
     })
   }
 

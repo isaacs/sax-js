@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('unparsed entities quote in attr', () => {
-  require(__dirname).test({
+  check({
     opt: { unparsedEntities: true },
     xml: '<doc a="&#34;">' + '</doc>',
     expect: [

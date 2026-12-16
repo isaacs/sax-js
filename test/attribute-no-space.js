@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // non-strict: no error
 test('attribute no space: non-strict: no error', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attr1="first"attr2="second"/>',
     expect: [
       ['opentagstart', { name: 'root', attributes: {} }],
@@ -25,7 +26,7 @@ test('attribute no space: non-strict: no error', () => {
 
 // strict: should give an error, but still parse
 test('attribute no space: strict: should give an error, but still parse', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attr1="first"attr2="second"/>',
     expect: [
       ['opentagstart', { name: 'root', attributes: {} }],
@@ -52,7 +53,7 @@ test('attribute no space: strict: should give an error, but still parse', () => 
 
 // strict: other cases should still pass
 test('attribute no space: strict: other cases should still pass #1', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attr1="first" attr2="second"/>',
     expect: [
       ['opentagstart', { name: 'root', attributes: {} }],
@@ -75,7 +76,7 @@ test('attribute no space: strict: other cases should still pass #1', () => {
 
 // strict: other cases should still pass
 test('attribute no space: strict: other cases should still pass #2', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attr1="first"\nattr2="second"/>',
     expect: [
       ['opentagstart', { name: 'root', attributes: {} }],
@@ -98,7 +99,7 @@ test('attribute no space: strict: other cases should still pass #2', () => {
 
 // strict: other cases should still pass
 test('attribute no space: strict: other cases should still pass #3', () => {
-  require(__dirname).test({
+  check({
     xml: '<root attr1="first"  attr2="second"/>',
     expect: [
       ['opentagstart', { name: 'root', attributes: {} }],

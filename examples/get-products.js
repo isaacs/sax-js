@@ -1,12 +1,12 @@
 // pull out /GeneralSearchResponse/categories/category/items/product tags
 // the rest we don't care about.
 
-var sax = require('../lib/sax.js')
-var fs = require('fs')
-var path = require('path')
-var xmlFile = path.resolve(__dirname, 'shopping.xml')
-var util = require('util')
-var http = require('http')
+import fs from 'node:fs'
+import http from 'node:http'
+import util from 'node:util'
+import * as sax from 'sax'
+
+var xmlFile = new URL('./shopping.xml', import.meta.url)
 
 fs.readFile(xmlFile, function (er, d) {
   http

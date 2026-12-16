@@ -3,8 +3,8 @@
  *   See: https://en.wikipedia.org/wiki/Billion_laughs_attack
  */
 
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 var ENTITIES = {
   lol: 'lolz',

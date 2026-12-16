@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // https://github.com/isaacs/sax-js/issues/229
 test('issue 229', () => {
-  require(__dirname).test({
+  check({
     xml: '<script>a = "</scr" + "ipt>";</script>',
     expect: [
       ['opentagstart', { name: 'script', attributes: {} }],

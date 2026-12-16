@@ -2,7 +2,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "git show v1.8.0:../lib/sax.js > sax-v1.cjs 2>/dev/null || git show v1.8.0:lib/sax.js > sax-v1.cjs",
     "bench": "node run.ts",
     "dispatch": "node dispatch.ts"
   },

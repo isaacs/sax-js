@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // strict: true
 test('unquoted attribute values: strict: true', () => {
-  require(__dirname).test({
+  check({
     xml: '<svg width=20px height=20px />',
     expect: [
       ['opentagstart', { name: 'svg', attributes: {} }],
@@ -29,7 +30,7 @@ test('unquoted attribute values: strict: true', () => {
 
 // strict: false
 test('unquoted attribute values: strict: false', () => {
-  require(__dirname).test({
+  check({
     xml: '<svg width=20px height=20px />',
     expect: [
       ['opentagstart', { name: 'SVG', attributes: {} }],
@@ -54,7 +55,7 @@ test('unquoted attribute values: strict: false', () => {
 
 // strict: true, opt: { unquotedAttributeValues: true }
 test('unquoted attribute values: strict: true, opt: { unquotedAttributeValues: true }', () => {
-  require(__dirname).test({
+  check({
     xml: '<svg width=20px height=20px />',
     expect: [
       ['opentagstart', { name: 'svg', attributes: {} }],
@@ -82,7 +83,7 @@ test('unquoted attribute values: strict: true, opt: { unquotedAttributeValues: t
 
 // strict: false, opt: { unquotedAttributeValues: true }
 test('unquoted attribute values: strict: false, opt: { unquotedAttributeValues: true }', () => {
-  require(__dirname).test({
+  check({
     xml: '<svg width=20px height=20px />',
     expect: [
       ['opentagstart', { name: 'SVG', attributes: {} }],
