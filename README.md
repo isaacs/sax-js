@@ -202,9 +202,9 @@ namespace binding information on the `ns` member, and will have a
 `local`, `prefix`, and `uri` member.
 
 `closetag` - A closing tag. In loose mode, tags are auto-closed if their
-parent closes. In strict mode, well-formedness is enforced. Note that
-self-closing tags will have `closeTag` emitted immediately after `openTag`.
-Argument: tag name.
+parent closes. In strict mode, a close tag that does not match the open tag
+is an error. Note that self-closing tags will have `closeTag` emitted
+immediately after `openTag`. Argument: tag name.
 
 `attribute` - An attribute node. Argument: object with `name` and `value`.
 In non-strict mode, attribute names are uppercased, unless the `lowercase`
