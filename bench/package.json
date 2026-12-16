@@ -1,0 +1,17 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "git show v1.8.0:../lib/sax.js > sax-v1.cjs 2>/dev/null || git show v1.8.0:lib/sax.js > sax-v1.cjs",
+    "bench": "node run.ts",
+    "dispatch": "node dispatch.ts"
+  },
+  "dependencies": {
+    "easysax": "^0.6.1",
+    "htmlparser2": "^12.0.0",
+    "ltx": "^3.1.2",
+    "node-expat": "^2.4.1",
+    "sax-wasm": "^3.3.0",
+    "saxes": "^6.0.0"
+  }
+}
