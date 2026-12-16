@@ -182,8 +182,6 @@ const run = (
   let unqualified = false
   const add = (type: string, data: any) => {
     if (type === 'attribute' && !('prefix' in data)) unqualified = true
-    const attributes = Object.values(data?.attributes ?? {})
-    if (attributes.some(a => typeof a === 'string')) unqualified = true
     const entry = JSON.stringify([
       type,
       plain(data),
@@ -239,11 +237,12 @@ test(
 
       const max = v1.MAX_BUFFER_LENGTH
       if (small) v1.MAX_BUFFER_LENGTH = opt.maxBufferLength = 12
-      const { log: expect, unqualified } = run(
+      // all the events, to find the known differences
+      const { log: all, unqualified } = run(
         v1.parser(strict, { ...opt }),
         chunks,
         resume,
-        events
+        v1.EVENTS
       )
       v1.MAX_BUFFER_LENGTH = max
 
@@ -253,13 +252,17 @@ test(
       //   next tag
       if (
         small &&
-        (/doctype/i.test(xml) || expect.some(e => e.includes('</')))
+        (/doctype/i.test(xml) || all.some(e => e.includes('</')))
       )
         continue
       // - with xmlns, an attribute with no value has no namespace fields
       // - a prefix such as "constructor" is bound to an inherited function
       if (unqualified && opt.xmlns) continue
-      if (expect.some(e => e.includes('["uri",null]'))) continue
+      if (all.some(e => e.includes('["uri",null]'))) continue
+      const types = [...events, 'throw']
+      const expect = all.filter(e =>
+        types.some(type => e.startsWith(`["${type}"`))
+      )
 
       const { log: actual } = run(
         sax.parser(strict, opt),
