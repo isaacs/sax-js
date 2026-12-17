@@ -61,6 +61,12 @@ be my guest.
 Unknown entities will fail in strict mode, and in loose mode, will pass
 through unmolested.
 
+## Installation
+
+```
+npm install sax
+```
+
 ## Usage
 
 ```js
@@ -155,7 +161,7 @@ Settings supported:
   `position` are always 0, and error messages do not say where the error is.
 - `strictEntities` - Boolean. If true, only parse [predefined XML
   entities](http://www.w3.org/TR/REC-xml/#sec-predefined-ent)
-  (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`)
+  (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`).
 - `unquotedAttributeValues` - Boolean. If true, then unquoted
   attribute values are allowed. Defaults to `false` when `strict`
   is true, `true` otherwise.
@@ -262,7 +268,7 @@ immediately after `openTag`. Argument: tag name.
 
 `attribute` - An attribute node. Argument: object with `name` and `value`.
 In non-strict mode, attribute names are uppercased, unless the `lowercase`
-option is set. If the `xmlns` option is set, it will also contains namespace
+option is set. If the `xmlns` option is set, it will also contain namespace
 information.
 
 `comment` - A comment node. Argument: the string of the comment.
