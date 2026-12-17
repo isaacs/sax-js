@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('attribute name', () => {
-  require(__dirname).test({
+  check({
     xml: "<root length='12345'></root>",
     expect: [
       ['opentagstart', { name: 'root', attributes: {}, ns: {} }],

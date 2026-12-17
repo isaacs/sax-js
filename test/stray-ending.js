@@ -1,9 +1,10 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // stray ending tags should just be ignored in non-strict mode.
 // https://github.com/isaacs/sax-js/issues/32
 test('stray ending', () => {
-  require(__dirname).test({
+  check({
     xml: '<a><b></c></b></a>',
     expect: [
       [

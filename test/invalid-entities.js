@@ -1,10 +1,11 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 var invalidEntities = ['1114112', '-1', 'NaN']
 
 test('invalid entities', () => {
   for (var i = invalidEntities.length - 1; i >= 0; --i) {
-    require(__dirname).test({
+    check({
       xml: '<r>&#' + invalidEntities[i] + ';</r>',
       strict: false,
       expect: [
@@ -14,7 +15,7 @@ test('invalid entities', () => {
         ['closetag', 'R'],
       ],
     })
-    require(__dirname).test({
+    check({
       xml: '<r>&#' + invalidEntities[i] + ';</r>',
       strict: true,
       expect: [

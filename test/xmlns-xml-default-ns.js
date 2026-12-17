@@ -1,4 +1,5 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 var xmlnsAttr = {
   name: 'xmlns',
@@ -17,7 +18,7 @@ var attrAttr = {
 }
 
 test('xmlns xml default ns', () => {
-  require(__dirname).test({
+  check({
     xml: "<elm xmlns='http://foo' attr='bar'/>",
     expect: [
       [

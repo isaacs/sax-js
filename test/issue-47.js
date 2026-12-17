@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // https://github.com/isaacs/sax-js/issues/47
 test('issue 47', () => {
-  require(__dirname).test({
+  check({
     xml: '<a href="query.svc?x=1&y=2&z=3"/>',
     expect: [
       ['opentagstart', { name: 'A', attributes: {} }],

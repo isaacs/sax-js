@@ -3,36 +3,70 @@
   "description": "An evented streaming XML parser in JavaScript",
   "author": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)",
   "version": "1.8.1",
-  "main": "lib/sax.js",
   "license": "BlueOak-1.0.0",
-  "scripts": {
-    "test": "ubq",
-    "preversion": "npm test",
-    "postversion": "git push origin --follow-tags",
-    "format": "prettier --write . --log-level warn"
-  },
   "repository": {
     "type": "git",
     "url": "git+ssh://git@github.com/isaacs/sax-js.git"
   },
+  "type": "module",
   "files": [
-    "lib/sax.js",
-    "LICENSE",
-    "README.md"
+    "dist"
   ],
-  "devDependencies": {
-    "prettier": "^3.6.2",
-    "ubqtest": "^1.9.0"
+  "tshy": {
+    "exports": {
+      "./package.json": "./package.json",
+      ".": "./src/index.ts"
+    },
+    "project": "./tsconfig.build.json"
+  },
+  "scripts": {
+    "build": "tshy",
+    "prepare": "tshy",
+    "test": "ubq",
+    "pretest:browser": "npm run build",
+    "test:browser": "ubq browser install && ubq test/browser/sax.test.ts",
+    "preversion": "npm test",
+    "postversion": "git push origin --follow-tags",
+    "format": "prettier --write . --log-level warn",
+    "typedoc": "typedoc"
   },
   "engines": {
-    "node": ">=11.0.0"
+    "node": ">=22"
   },
   "ubq": {
     "include": [
-      "test/*.js"
+      "test/*.js",
+      "test/*.ts"
     ],
     "exclude": [
-      "test/index.js"
+      "test/index.js",
+      "test/browser/**"
     ]
-  }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
+    "sax-v1": "npm:sax@^1.8.0",
+    "tshy": "^4.1.4",
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3",
+    "ubqtest": "^1.9.0"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/commonjs/index.d.ts",
+        "default": "./dist/commonjs/index.js"
+      }
+    }
+  },
+  "main": "./dist/commonjs/index.js",
+  "types": "./dist/commonjs/index.d.ts",
+  "module": "./dist/esm/index.js"
 }

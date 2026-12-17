@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // default to uppercase
 test('case: default to uppercase', () => {
-  require(__dirname).test({
+  check({
     xml: '<span class="test" hello="world"></span>',
     expect: [
       [
@@ -31,7 +32,7 @@ test('case: default to uppercase', () => {
 
 // lowercase option : lowercase tag/attribute names
 test('case: lowercase option : lowercase tag/attribute names', () => {
-  require(__dirname).test({
+  check({
     xml: '<span class="test" hello="world"></span>',
     expect: [
       [
@@ -60,7 +61,7 @@ test('case: lowercase option : lowercase tag/attribute names', () => {
 
 // backward compatibility with old lowercasetags opt
 test('case: backward compatibility with old lowercasetags opt', () => {
-  require(__dirname).test({
+  check({
     xml: '<span class="test" hello="world"></span>',
     expect: [
       [

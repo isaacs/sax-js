@@ -1,9 +1,10 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // unquoted attributes should be ok in non-strict mode
 // https://github.com/isaacs/sax-js/issues/31
 test('unquoted', () => {
-  require(__dirname).test({
+  check({
     xml: '<span class=test hello=world></span>',
     expect: [
       [

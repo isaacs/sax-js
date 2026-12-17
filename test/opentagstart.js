@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('opentagstart #1', () => {
-  require(__dirname).test({
+  check({
     xml: "<root length='12345'></root>",
     expect: [
       [
@@ -52,7 +53,7 @@ test('opentagstart #1', () => {
 })
 
 test('opentagstart #2', () => {
-  require(__dirname).test({
+  check({
     xml: "<root length='12345'></root>",
     expect: [
       [

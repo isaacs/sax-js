@@ -1,4 +1,5 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // Character references that resolve to a code point that does not match the
 // XML `Char` production are not well-formed and must fail in strict mode, the
@@ -22,7 +23,7 @@ test('invalid char entities', () => {
     var column = invalidChars[i][1]
 
     // Strict mode must report the reference as an invalid character entity.
-    require(__dirname).test({
+    check({
       xml: '<r>&#' + body + ';</r>',
       strict: true,
       expect: [
@@ -40,7 +41,7 @@ test('invalid char entities', () => {
     })
 
     // Non-strict mode is lenient and passes the reference through as text.
-    require(__dirname).test({
+    check({
       xml: '<r>&#' + body + ';</r>',
       strict: false,
       expect: [

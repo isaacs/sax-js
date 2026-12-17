@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import sax from '../src/index.ts'
 
 test('the buffer limit works after a doctype', () => {
   var chunk = 'x'.repeat(sax.MAX_BUFFER_LENGTH)

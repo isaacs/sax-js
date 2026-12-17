@@ -1,0 +1,8 @@
+{
+  "tsconfig": "./.tshy/esm.json",
+  "entryPoints": ["./src/index.ts"],
+  "navigationLinks": {
+    "GitHub": "https://github.com/isaacs/sax-js",
+    "isaacs projects": "https://isaacs.github.io/"
+  }
+}

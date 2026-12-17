@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 // A numeric reference (like &#10;) is one character. It can not contain
 // other entities, so it does not count toward the entity limits.

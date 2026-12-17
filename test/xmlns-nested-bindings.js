@@ -1,5 +1,5 @@
-const { assert, test } = require('ubqtest')
-var sax = require('../lib/sax')
+import { assert, test } from 'ubqtest'
+import * as sax from '../src/index.ts'
 
 // Closing a tag must not walk every namespace binding in scope.
 // Each element below declares one prefix, so the scope chain grows

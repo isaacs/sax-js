@@ -1,13 +1,13 @@
-var sax = require('../lib/sax')
+import * as sax from '../src/index.ts'
 
-const { assert } = require('ubqtest')
+import { assert } from 'ubqtest'
 
-exports.sax = sax
+export { sax }
 
 // handy way to do simple unit tests
 // if the options contains an xml string, it'll be written and the parser closed.
 // otherwise, it's assumed that the test will write and close.
-exports.test = function test(options) {
+export function test(options) {
   var xml = options.xml
   var parser = sax.parser(options.strict, options.opt)
   var expect = options.expect

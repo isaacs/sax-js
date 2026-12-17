@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // split high-order numeric attributes into surrogate pairs
 test('emoji', () => {
-  require(__dirname).test({
+  check({
     xml: '<a>&#x1f525;</a>',
     expect: [
       ['opentagstart', { name: 'A', attributes: {} }],

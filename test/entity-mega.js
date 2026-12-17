@@ -1,6 +1,7 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
-var sax = require('../')
+import * as sax from '../src/index.ts'
 var xml = '<r>'
 var text = ''
 for (var i in sax.ENTITIES) {
@@ -9,7 +10,7 @@ for (var i in sax.ENTITIES) {
 }
 xml += '</r>'
 test('entity mega', () => {
-  require(__dirname).test({
+  check({
     xml: xml,
     expect: [
       ['opentagstart', { name: 'R', attributes: {} }],

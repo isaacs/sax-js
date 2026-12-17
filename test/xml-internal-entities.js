@@ -1,4 +1,5 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 var iExpect = []
 var myAttributes = {}
@@ -84,7 +85,7 @@ iExpect.push([
 iExpect.push(['closetag', 'a'])
 
 test('xml internal entities', () => {
-  var parser = require(__dirname).test({
+  var parser = check({
     strict: true,
     expect: iExpect,
   })

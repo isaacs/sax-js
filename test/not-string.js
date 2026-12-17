@@ -1,5 +1,6 @@
-var parser = require('../').parser(true)
-const { assert, test } = require('ubqtest')
+import * as sax from '../src/index.ts'
+var parser = sax.parser(true)
+import { assert, test } from 'ubqtest'
 test('not string', () => {
   parser.onopentag = function (node) {
     assert.deepEqual(node, {

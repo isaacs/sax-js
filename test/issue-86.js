@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('issue 86 #1', () => {
-  require(__dirname).test({
+  check({
     xml: '<root>abc</root>de<f',
     expect: [
       [
@@ -29,7 +30,7 @@ test('issue 86 #1', () => {
 })
 
 test('issue 86 #2', () => {
-  require(__dirname).test({
+  check({
     xml: '<root>abc</root>de<f',
     expect: [
       [
@@ -59,6 +60,7 @@ test('issue 86 #2', () => {
         'Text data outside of root node.\nLine: 0\nColumn: 18\nChar: e',
       ],
       ['text', 'e'],
+      ['error', 'More than one root tag\nLine: 0\nColumn: 20\nChar: f'],
       ['error', 'Unexpected end\nLine: 0\nColumn: 20\nChar: '],
     ],
     strict: true,

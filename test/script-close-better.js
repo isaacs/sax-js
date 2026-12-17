@@ -1,7 +1,8 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 test('script close better', () => {
-  require(__dirname).test({
+  check({
     xml: "<html><head><script>'<div>foo</div></'</script></head></html>",
     expect: [
       ['opentagstart', { name: 'HTML', attributes: {} }],

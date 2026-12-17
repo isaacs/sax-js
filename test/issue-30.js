@@ -1,8 +1,9 @@
-const { test } = require('ubqtest')
+import { test } from 'ubqtest'
+import { test as check } from './index.js'
 
 // https://github.com/isaacs/sax-js/issues/33
 test('issue 30', () => {
-  require(__dirname).test({
+  check({
     xml:
       '<xml>\n' +
       '<!-- \n' +
