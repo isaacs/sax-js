@@ -172,9 +172,31 @@ test('the position counts the input, and not the changed line ends', () => {
       ['<a', '<b', '<b', '<b']
     )
     const position = xml.indexOf('</c>') + 4
-    const cause = { position, line: 6, column: 8, char: '>' }
+    const cause = {
+      position,
+      line: 6,
+      column: 8,
+      char: '>',
+      closeTag: 'c',
+      openTag: 'a',
+    }
     assert.deepEqual(errors, [cause, cause])
   }
+})
+
+test('an error of a close tag has the names of both tags', () => {
+  const p = sax.parser(true)
+  const tags: unknown[] = []
+  p.onerror = ({ cause }) => {
+    tags.push([cause?.closeTag, cause?.openTag])
+    p.resume()
+  }
+  p.write('<a><b><c></a></d>').close()
+  assert.deepEqual(tags, [
+    ['a', 'c'],
+    ['a', 'b'],
+    ['d', undefined],
+  ])
 })
 
 test('an error has its place in cause', () => {
@@ -187,6 +209,8 @@ test('an error has its place in cause', () => {
     line: 1,
     column: 5,
     char: '>',
+    closeTag: 'b',
+    openTag: 'a',
   })
   try {
     p.write('')

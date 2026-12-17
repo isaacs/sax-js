@@ -219,6 +219,8 @@ const run = (
   let stopped = false
   let unqualified = false
   let noValue = false
+  // if a script has a </SCRIPT> or </script >
+  let otherScript = false
   const add = (type: string, data: any) => {
     if (type === 'attribute') {
       if (!('prefix' in data)) unqualified = true
@@ -262,6 +264,13 @@ const run = (
         last = c
         if (c === '/' && parser.state === v1.STATE.ATTRIB_NAME)
           noValue = true
+        if (
+          parser.state === v1.STATE.CLOSE_TAG &&
+          parser.script &&
+          parser.tagName.toLowerCase() === 'script' &&
+          (c === '>' ? parser.tagName !== 'script' : /\s/.test(c))
+        )
+          otherScript = true
       },
     })
   }
@@ -275,7 +284,7 @@ const run = (
       parser.resume()
     }
   }
-  return { log, unqualified, noValue }
+  return { log, unqualified, noValue, otherScript }
 }
 
 test(
@@ -303,6 +312,7 @@ test(
         log: all,
         unqualified,
         noValue,
+        otherScript,
       } = run(v1.parser(strict, { ...opt }), chunks, resume, v1.EVENTS)
       v1.MAX_BUFFER_LENGTH = max
 
@@ -322,6 +332,8 @@ test(
       // - an attribute with no value keeps its case, and a / after it does
       //   not close the tag
       if (noValue) continue
+      // - only </script> in lowercase, with no white space, ends a script
+      if (otherScript) continue
       if (all.some(e => /\["uri",(null|\[)/.test(e))) continue
       const types = [...events, 'throw']
       let expect = all.filter(e =>
@@ -353,6 +365,8 @@ test(
         if (!resume && actual.some(isNew)) continue
         // The length of a token is not the same with other line ends.
         if (small && xml.includes('\r')) continue
+        // In a doctype, two characters after <! are not read as XML.
+        if (/<!\r\n/.test(xml)) continue
         // In 1.8, only the first half of the line end is in the entity.
         // With no resume(), the chunks between them can be lost.
         if (/&[^;\s]*\r\n/.test(xml)) continue

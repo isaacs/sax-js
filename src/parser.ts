@@ -1,10 +1,13 @@
 import { ENTITIES, XML_ENTITIES } from './entities.ts'
 import type {
+  Attribute,
+  AttributeFor,
   QualifiedAttribute,
   QualifiedTag,
   SAXError,
   SAXErrorCause,
   SAXHandlers,
+  SAXLocation,
   SAXOptions,
   Tag,
   TagFor,
@@ -16,6 +19,9 @@ const MAX_LATE_SIZE = 1024 * 1024
 
 /** The default for the `maxBufferLength` option. */
 export const MAX_BUFFER_LENGTH = 64 * 1024
+
+// How many bytes to wait for the end of an XML declaration.
+const MAX_DECLARATION = 1024
 
 const XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace'
 const XMLNS_NAMESPACE = 'http://www.w3.org/2000/xmlns/'
@@ -235,6 +241,32 @@ const localOf = (name: string, isAttribute: boolean) => {
   return end === -1 ? name.slice(i + 1) : name.slice(i + 1, end)
 }
 
+const declaredEncoding = (declaration: string) =>
+  /(?:^|\s)encoding\s*=\s*(['"])([^'"]+)\1/i.exec(declaration)?.[2]
+
+/** The encoding that an XML declaration in ASCII characters names. */
+const readEncoding = (b: Uint8Array, isEnd: boolean) => {
+  const start = String.fromCharCode(...b.subarray(0, 5))
+  if (!'<?xml'.startsWith(start)) return 'utf8'
+  const end = b.indexOf(GT)
+  if (end === -1 || end > MAX_DECLARATION) {
+    return isEnd || b.length > MAX_DECLARATION ? 'utf8' : null
+  }
+  const declared = declaredEncoding(
+    String.fromCharCode(...b.subarray(0, end))
+  )
+  try {
+    const { encoding } = new TextDecoder(declared)
+    // UTF-16 can not be right, as the declaration was not in UTF-16
+    if (encoding !== 'utf-8' && !encoding.startsWith('utf-16')) {
+      return declared!.toLowerCase()
+    }
+  } catch {
+    // not an encoding that TextDecoder knows
+  }
+  return 'utf8'
+}
+
 /** Find the encoding from the first bytes, or null if more are needed. */
 const detectEncoding = (b: Uint8Array, isEnd: boolean) => {
   if (b.length >= 2) {
@@ -249,7 +281,7 @@ const detectEncoding = (b: Uint8Array, isEnd: boolean) => {
     if (b[0] === 0 && b[1] === 0x3c && b[2] === 0 && b[3] === 0x3f) {
       return 'utf-16be'
     }
-    return 'utf8'
+    return readEncoding(b, isEnd)
   }
   return isEnd ? 'utf8' : null
 }
@@ -302,6 +334,11 @@ export class SAXParser<X extends boolean = false> {
   closedRoot = false
   /** The position after the `<` of the last token that has one. */
   startTagPosition = 0
+  /**
+   * With the `locations` option, where the `<` of the last token that has
+   * one is.
+   */
+  tokenStart: SAXLocation | null = null
   /** With `unparsedEntities`, the count of entities in this document. */
   entityCount = 0
   /** The encoding, if the input is bytes. */
@@ -311,6 +348,7 @@ export class SAXParser<X extends boolean = false> {
   readonly #unquoted: boolean
   readonly #textopts: boolean
   readonly #trackPosition: boolean
+  readonly #locations: boolean
   readonly #maxBuffer: number
   readonly #maxTagDepth: number
   readonly #rootNS: Record<string, string>
@@ -370,6 +408,9 @@ export class SAXParser<X extends boolean = false> {
   #quote = 0
   // the index in nextSlots for the next attribute
   #lastSlot = 0
+  // with the locations option, where the attribute starts
+  #attribStart: SAXLocation | undefined
+  #valueStart: SAXLocation | undefined
   // with xmlns, the attributes wait for all namespaces of the tag
   #attribs: QualifiedAttribute[] = []
   // the names of the open tags, as they are in the input
@@ -397,6 +438,7 @@ export class SAXParser<X extends boolean = false> {
     this.#unquoted = !!this.opt.unquotedAttributeValues
     this.#textopts = !!(opt?.trim || opt?.normalize)
     this.#trackPosition = opt?.position !== false
+    this.#locations = this.#trackPosition && !!opt?.locations
     this.#maxBuffer = this.opt.maxBufferLength!
     this.#maxTagDepth = opt?.maxTagDepth || Infinity
     this.#bufferCheck = this.#maxBuffer
@@ -491,6 +533,25 @@ export class SAXParser<X extends boolean = false> {
     }
   }
 
+  /** The place of the character at index `i` of #buf. */
+  #locate(i: number): SAXLocation {
+    // the index after it is exact, also if it follows a \r\n
+    const raw = this.#rawIndex(i + 1) - 1
+    this.#countLines(raw)
+    const position = this.#base + raw
+    return {
+      position,
+      line: this.#line,
+      column: position - this.#lineStart,
+    }
+  }
+
+  /** Read a `<`, which is before index `i`. */
+  #startToken(i: number) {
+    this.startTagPosition = this.#base + this.#rawIndex(i)
+    if (this.#locations) this.tokenStart = this.#locate(i - 1)
+  }
+
   #countIn(buf: string, i: number, end: number, base: number) {
     while (i < end) {
       i = buf.indexOf('\n', i) + 1
@@ -520,7 +581,8 @@ export class SAXParser<X extends boolean = false> {
 
   /**
    * Read the next part of the document. The parts can be split at any
-   * place. For bytes, the encoding can be UTF-8 or UTF-16.
+   * place. Bytes can be UTF-8, UTF-16, or the encoding in the XML
+   * declaration, if `TextDecoder` knows it.
    */
   write(chunk: string | Uint8Array | { toString(): string } | null): this {
     if (this.error) throw this.error
@@ -674,7 +736,7 @@ export class SAXParser<X extends boolean = false> {
   }
 
   #reset() {
-    this.error = this.tag = this.encoding = null
+    this.error = this.tag = this.encoding = this.tokenStart = null
     this.tags = []
     this.closed = this.sawRoot = this.closedRoot = false
     this.startTagPosition = this.entityCount = 0
@@ -744,12 +806,16 @@ export class SAXParser<X extends boolean = false> {
     return text
   }
 
-  #error(message: string, c = this.#buf.charAt(this.#i - 1)) {
+  #error(
+    message: string,
+    c = this.#buf.charAt(this.#i - 1),
+    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>
+  ) {
     this.#flushText()
     let cause: SAXErrorCause | undefined
     if (this.#trackPosition) {
       const { position, line, column } = this
-      cause = { position, line, column, char: c }
+      cause = { position, line, column, char: c, ...details }
       message += `\nLine: ${line}\nColumn: ${column}\nChar: ${c}`
     }
     const er = saxError(message, cause)
@@ -758,8 +824,11 @@ export class SAXParser<X extends boolean = false> {
     return er
   }
 
-  #strictFail(message: string) {
-    if (this.strict) this.#error(message)
+  #strictFail(
+    message: string,
+    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>
+  ) {
+    if (this.strict) this.#error(message, undefined, details)
   }
 
   // Throw to stop this write(). Keep the error, even if the handler cleared
@@ -771,10 +840,15 @@ export class SAXParser<X extends boolean = false> {
 
   #fixCase(name: string) {
     return (
-      this.strict ? name
+      this.strict || this.opt.keepCase ? name
       : this.opt.lowercase ? toLower(name)
       : toUpper(name)
     )
+  }
+
+  /** To find the tag for a close tag, if the case can differ. */
+  #matchName(name: string) {
+    return !this.strict && this.opt.keepCase ? toLower(name) : name
   }
 
   #startTag() {
@@ -792,6 +866,7 @@ export class SAXParser<X extends boolean = false> {
       tag = { name, attributes: {}, isSelfClosing: false }
     }
     this.tag = tag as unknown as TagFor<X>
+    if (this.#locations) this.tag.start = this.tokenStart!
     this.onopentagstart?.(this.tag)
   }
 
@@ -816,10 +891,15 @@ export class SAXParser<X extends boolean = false> {
     setOwn(attributes, name, value)
     if (this.onattribute) {
       this.#flushText()
-      this.onattribute({ name, value } as Parameters<
-        typeof this.onattribute
-      >[0])
+      const attribute: Attribute = { name, value }
+      if (this.#locations) this.#addLocations(attribute)
+      this.onattribute(attribute as AttributeFor<X>)
     }
+  }
+
+  #addLocations(attribute: Attribute | QualifiedAttribute) {
+    attribute.start = this.#attribStart
+    if (this.#valueStart) attribute.valueStart = this.#valueStart
   }
 
   #qualifiedAttrib(name: string, value: string) {
@@ -843,6 +923,7 @@ export class SAXParser<X extends boolean = false> {
     }
     // The uri is set when all namespaces of the tag are known.
     const attribute = { name, value, prefix, local, uri: '' }
+    if (this.#locations) this.#addLocations(attribute)
     setOwn(tag.attributes, name, attribute)
     this.#attribs.push(attribute)
   }
@@ -924,7 +1005,8 @@ export class SAXParser<X extends boolean = false> {
     if (!this.strict) this.#rawNames.pop()
     if (this.#countedTags > this.tags.length) {
       this.#countedTags = this.tags.length
-      this.#tagCounts.set(tag.name, this.#tagCounts.get(tag.name)! - 1)
+      const name = this.#matchName(tag.name)
+      this.#tagCounts.set(name, this.#tagCounts.get(name)! - 1)
     }
     this.onclosetag?.(tag.name)
     if (this.#xmlns) {
@@ -949,7 +1031,7 @@ export class SAXParser<X extends boolean = false> {
   #isOpen(name: string) {
     const counts = this.#tagCounts
     while (this.#countedTags < this.tags.length) {
-      const open = this.tags[this.#countedTags++]!.name
+      const open = this.#matchName(this.tags[this.#countedTags++]!.name)
       counts.set(open, (counts.get(open) ?? 0) + 1)
     }
     return (counts.get(name) ?? 0) > 0
@@ -959,7 +1041,7 @@ export class SAXParser<X extends boolean = false> {
     const raw = this.#tagName
     this.#tagName = ''
     if (this.#script !== '') {
-      if (raw !== 'script') {
+      if (raw.toLowerCase() !== 'script') {
         this.#script += '</' + raw + '>'
         this.#state = SCRIPT
         return
@@ -971,21 +1053,31 @@ export class SAXParser<X extends boolean = false> {
     }
 
     this.#state = TEXT
-    const name = this.#fixCase(raw)
+    const name = this.#matchName(this.#fixCase(raw))
     const { tags } = this
+    const last = tags.length - 1
     if (!this.#isOpen(name)) {
       // Nothing to close, so it is text in loose mode.
-      if (tags.length > 0) this.#strictFail('Unexpected close tag')
-      this.#strictFail('Unmatched closing tag: ' + raw)
+      const details = { closeTag: raw, openTag: tags[last]?.name }
+      if (last >= 0) this.#strictFail('Unexpected close tag', details)
+      this.#strictFail('Unmatched closing tag: ' + raw, details)
       if (!this.strict) this.#text += '</' + raw + '>'
       return
     }
     // Close the tags inside it too.
-    let depth = tags.length - 1
-    for (; tags[depth]!.name !== name; depth--) {
-      this.#strictFail('Unexpected close tag')
+    let depth = last
+    for (; this.#matchName(tags[depth]!.name) !== name; depth--) {
+      this.#strictFail('Unexpected close tag', {
+        closeTag: raw,
+        openTag: tags[depth]!.name,
+      })
     }
-    while (tags.length > depth) this.#closeLast()
+    while (tags.length > depth) {
+      if (tags.length > depth + 1) {
+        tags[tags.length - 1]!.isImplicitlyClosed = true
+      }
+      this.#closeLast()
+    }
   }
 
   #parseEntity(entity: string): string {
@@ -1054,9 +1146,7 @@ export class SAXParser<X extends boolean = false> {
       this.#error('Invalid XML declaration')
     }
     if (!this.encoding) return
-    const declared = /(?:^|\s)encoding\s*=\s*(['"])([^'"]+)\1/i.exec(
-      body
-    )?.[2]
+    const declared = declaredEncoding(body)
     if (declared && !encodingsMatch(this.encoding, declared)) {
       this.#error(
         `XML declaration encoding ${declared} does not match detected stream encoding ${this.encoding.toUpperCase()}`
@@ -1100,7 +1190,7 @@ export class SAXParser<X extends boolean = false> {
           if (i === len) break
           if (buf.charCodeAt(i++) === LT) {
             this.#state = OPEN_WAKA
-            this.startTagPosition = this.#base + this.#rawIndex(i)
+            this.#startToken(i)
           } else {
             this.#i = i
             this.#strictFail('Non-whitespace before first tag.')
@@ -1133,7 +1223,7 @@ export class SAXParser<X extends boolean = false> {
           }
           i++
           this.#state = OPEN_WAKA
-          this.startTagPosition = this.#base + this.#rawIndex(i)
+          this.#startToken(i)
           if (i === len) break
         // falls through
 
@@ -1214,12 +1304,14 @@ export class SAXParser<X extends boolean = false> {
             break
           }
           this.#attribValue = ''
+          if (this.#locations) this.#startAttrib(i)
           const guess = nextSlots[this.#lastSlot]!
           const probe = probes[guess]!
           if (buf.startsWith(probe, i)) {
             i += probe.length
             this.#attribName = names[guess]!
             this.#lastSlot = guess
+            if (this.#locations) this.#valueStart = this.#locate(i)
             this.#quote = DQUOTE
             this.#state = ATTRIB_VALUE_QUOTED
             quote = -1
@@ -1268,10 +1360,12 @@ export class SAXParser<X extends boolean = false> {
           if (c !== DQUOTE && c !== SQUOTE) {
             this.#i = i
             if (!this.#unquoted) this.#error('Unquoted attribute value')
+            if (this.#locations) this.#valueStart = this.#locate(i - 1)
             this.#attribValue = buf.charAt(i - 1)
             this.#state = ATTRIB_VALUE_UNQUOTED
             break
           }
+          if (this.#locations) this.#valueStart = this.#locate(i)
           this.#quote = c
           this.#state = ATTRIB_VALUE_QUOTED
           quote = -1
@@ -1322,6 +1416,7 @@ export class SAXParser<X extends boolean = false> {
             this.#attribName = this.#attribValue = ''
             this.#state = ATTRIB_NAME
             i--
+            if (this.#locations) this.#startAttrib(i)
           } else {
             this.#strictFail('Invalid attribute name')
           }
@@ -1345,7 +1440,10 @@ export class SAXParser<X extends boolean = false> {
           if (i === len) break
           this.#i = ++i
           if (c === EQ) this.#state = ATTRIB_VALUE
-          else if (this.#attribWithoutValue(c)) i--
+          else if (this.#attribWithoutValue(c)) {
+            i--
+            if (this.#locations) this.#startAttrib(i)
+          }
           break
 
         case ATTRIB_VALUE_UNQUOTED: {
@@ -1513,6 +1611,11 @@ export class SAXParser<X extends boolean = false> {
     this.#i = len
   }
 
+  #startAttrib(i: number) {
+    this.#attribStart = this.#locate(i)
+    this.#valueStart = undefined
+  }
+
   #readAttribName(buf: string, start: number, end: number, hash: number) {
     if (this.#attribName !== '' || end === buf.length) {
       // a part of a name
@@ -1550,7 +1653,7 @@ export class SAXParser<X extends boolean = false> {
     this.#i = ++i
     if (c === LT) {
       this.#state = OPEN_WAKA
-      this.startTagPosition = this.#base + this.#rawIndex(i)
+      this.#startToken(i)
       return i
     }
     this.#strictFail('Text data outside of root node.')
@@ -1623,7 +1726,10 @@ export class SAXParser<X extends boolean = false> {
     this.#i = ++i
     if (c === GT) {
       this.#closeTag()
-    } else if (this.#script !== '') {
+    } else if (
+      this.#script !== '' &&
+      !(isSpace(c) && this.#tagName.toLowerCase() === 'script')
+    ) {
       this.#script += '</' + this.#tagName + buf.charAt(i - 1)
       this.#tagName = ''
       this.#state = SCRIPT
@@ -1674,15 +1780,16 @@ export class SAXParser<X extends boolean = false> {
           local: localOf(name, true),
           uri: '',
         }
+        if (this.#locations) this.#addLocations(attribute)
         setOwn(attributes, name, attribute)
         this.#attribs.push(attribute)
       }
     } else if (!isDuplicate) {
       setOwn(attributes, name, '')
       this.#flushText()
-      this.onattribute?.({ name, value: '' } as Parameters<
-        NonNullable<typeof this.onattribute>
-      >[0])
+      const attribute: Attribute = { name, value: '' }
+      if (this.#locations) this.#addLocations(attribute)
+      this.onattribute?.(attribute as AttributeFor<X>)
     }
     this.#attribName = this.#attribValue = ''
     if (c === GT) {
@@ -1886,7 +1993,7 @@ export class SAXParser<X extends boolean = false> {
           if (c === LT) {
             this.#doctype += buf.slice(start, i - 1)
             this.#state = OPEN_WAKA
-            this.startTagPosition = this.#base + this.#rawIndex(i)
+            this.#startToken(i)
             return i
           }
           if (c === RBRACKET) {
