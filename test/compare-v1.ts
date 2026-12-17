@@ -353,6 +353,8 @@ test(
         if (!resume && actual.some(isNew)) continue
         // The length of a token is not the same with other line ends.
         if (small && xml.includes('\r')) continue
+        // In a doctype, two characters after <! are not read as XML.
+        if (/<!\r\n/.test(xml)) continue
         // In 1.8, only the first half of the line end is in the entity.
         // With no resume(), the chunks between them can be lost.
         if (/&[^;\s]*\r\n/.test(xml)) continue

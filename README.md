@@ -154,11 +154,18 @@ Settings supported:
   space.
 - `lowercase` - Boolean. If true, then lowercase tag names and attribute names
   in loose mode, rather than uppercasing them.
+- `keepCase` - Boolean. If true, then keep the case of tag names and
+  attribute names in loose mode. A close tag still closes a tag with the same
+  name in another case. Names of attributes that differ only in case are not
+  duplicates.
 - `xmlns` - Boolean. If true, then namespaces are supported.
 - `position` - Boolean. If false, then don't track line/col/position.
   Default: `true`. Without it, parsing is up to about 10% faster, and 3% on
   average in [the benchmarks](./bench/README.md). But `line`, `column` and
   `position` are always 0, and error messages do not say where the error is.
+- `locations` - Boolean. If true, then tags and attributes tell where they
+  start. See [Locations](#locations). It does nothing with `position: false`. Parsing a
+  document with many tags is about 25% slower with it.
 - `strictEntities` - Boolean. If true, only parse [predefined XML
   entities](http://www.w3.org/TR/REC-xml/#sec-predefined-ent)
   (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`).
@@ -190,7 +197,11 @@ Settings supported:
 
 `write` - Read the next part of the document, a string or a `Uint8Array`.
 You don't have to do this all at once. You can keep writing as much as you
-want. Bytes can be UTF-8 or UTF-16.
+want. Bytes can be UTF-8 or UTF-16, or have the encoding that the XML
+declaration names, such as `<?xml version="1.0" encoding="ISO-8859-1"?>`, if
+[`TextDecoder`](https://developer.mozilla.org/en-US/docs/Web/API/Encoding_API/Encodings)
+knows it. Strings are already decoded, so the declaration does not change
+them.
 
 `close` - Close the stream. Once closed, no more data may be written until
 it is done processing the buffer, which is signaled by the `end` event.
@@ -210,6 +221,11 @@ At all times, the parser object will have the following members:
 document where the parser currently is looking.
 
 `startTagPosition` - Indicates the position where the current tag starts.
+
+`tokenStart` - With the `locations` option, the location of the `<` of the
+current tag, comment, or other thing that starts with one.
+
+`encoding` - The encoding of the input, if it is bytes, or `null`.
 
 `closed` - Boolean indicating whether or not the parser can be written to.
 If it's `true`, then wait for the `ready` event to write again.
@@ -239,7 +255,8 @@ listening to this event, you can keep an eye on that kind of stuff. Note:
 this happens _much_ more in strict mode. Argument: instance of `Error`.
 Its `cause` is an object with the place of the error: `position`, `line`,
 `column`, and `char`, the last character that was read. With `position:
-false`, there is no `cause`.
+false`, there is no `cause`. If a close tag does not match, then `closeTag`
+is its name, and `openTag` is the name of the tag that it should close.
 
 `text` - Text node. Argument: string of text.
 
@@ -261,18 +278,20 @@ same object that will later be emitted in the `opentag` event.
 
 `opentag` - An opening tag. Argument: object with `name` and `attributes`.
 In non-strict mode, tag names are uppercased, unless the `lowercase`
-option is set. If the `xmlns` option is set, then it will contain
+or `keepCase` option is set. If the `xmlns` option is set, then it will contain
 namespace binding information on the `ns` member, and will have a
 `local`, `prefix`, and `uri` member.
 
 `closetag` - A closing tag. In loose mode, tags are auto-closed if their
 parent closes. In strict mode, a close tag that does not match the open tag
 is an error. Note that self-closing tags will have `closeTag` emitted
-immediately after `openTag`. Argument: tag name.
+immediately after `openTag`. Argument: tag name. If the document has no
+close tag for it, because a parent closed first, then
+`parser.tag.isImplicitlyClosed` is `true`.
 
 `attribute` - An attribute node. Argument: object with `name` and `value`.
 In non-strict mode, attribute names are uppercased, unless the `lowercase`
-option is set. If the `xmlns` option is set, it will also contain namespace
+or `keepCase` option is set. If the `xmlns` option is set, it will also contain namespace
 information.
 
 `comment` - A comment node. Argument: the string of the comment.
@@ -299,6 +318,29 @@ to.
 
 `script` - In loose mode, the text in a `<script>` tag, unless the
 `noscript` option is set. Argument: string.
+
+## Locations
+
+With the `locations` option, a location is an object with `position`, `line`
+and `column`. They count the characters before it, so the first is 0.
+
+- `tag.start` - The `<` of the open tag.
+- `attribute.start` - The name of the attribute.
+- `attribute.valueStart` - The value, after the quote. It is not set if the
+  attribute has no value.
+- `parser.tokenStart` - The `<` of the current token. In `onclosetag`, it is
+  that of the close tag.
+
+```js
+const p = parser(true, { locations: true })
+p.onattribute = ({ name, start }) => {
+  console.log(`${name} is at ${start.line + 1}:${start.column + 1}`)
+}
+p.write('<root\n  foo="one"/>').close() // foo is at 2:3
+```
+
+Without the `xmlns` option, `tag.attributes` has only strings. Then the
+locations of attributes are only in the `attribute` event.
 
 ## Reporting Problems
 

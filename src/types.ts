@@ -7,6 +7,11 @@ export interface SAXOptions {
   normalize?: boolean
   /** In loose mode, make names lowercase. The default is uppercase. */
   lowercase?: boolean
+  /**
+   * In loose mode, keep the case of names. A close tag still closes a tag
+   * that has the same name in another case.
+   */
+  keepCase?: boolean
   /** The same as `lowercase`. */
   lowercasetags?: boolean
   /** Read namespaces, and add them to tags and attributes. */
@@ -18,6 +23,11 @@ export interface SAXOptions {
    * @default true
    */
   position?: boolean
+  /**
+   * Add to tags and attributes where they start, and set
+   * `parser.tokenStart`. It does nothing with `position: false`.
+   */
+  locations?: boolean
   /** Only read the five XML entities, and not the HTML entities. */
   strictEntities?: boolean
   /** In loose mode, read `<script>` the same as other tags. */
@@ -57,6 +67,39 @@ export interface SAXOptions {
   maxBufferLength?: number
 }
 
+/** Where something starts. */
+export interface SAXLocation {
+  /** How many characters are before it. */
+  position: number
+  /** The line. The first is 0. */
+  line: number
+  /** How many characters are before it in this line. */
+  column: number
+}
+
+/** Where an attribute is, with the `locations` option. */
+export interface AttributeLocations {
+  /** Where the name starts. */
+  start?: SAXLocation
+  /**
+   * Where the value starts, after the quote. If there is no value, then it
+   * is not set.
+   */
+  valueStart?: SAXLocation
+}
+
+/** What both types of tag have. */
+export interface TagState {
+  isSelfClosing: boolean
+  /**
+   * True if the document has no close tag for this tag, and the close tag
+   * of a parent closed it. It is set just before the `closetag` event.
+   */
+  isImplicitlyClosed?: boolean
+  /** Where the `<` is, with the `locations` option. */
+  start?: SAXLocation
+}
+
 export interface QualifiedName {
   name: string
   prefix: string
@@ -65,29 +108,28 @@ export interface QualifiedName {
 }
 
 /** An attribute, if `xmlns` is not set. */
-export interface Attribute {
+export interface Attribute extends AttributeLocations {
   name: string
   value: string
 }
 
 /** An attribute, if `xmlns` is set. */
-export interface QualifiedAttribute extends QualifiedName {
+export interface QualifiedAttribute
+  extends QualifiedName, AttributeLocations {
   value: string
 }
 
 /** A tag, if `xmlns` is not set. */
-export interface Tag {
+export interface Tag extends TagState {
   name: string
   attributes: Record<string, string>
-  isSelfClosing: boolean
 }
 
 /** A tag, if `xmlns` is set. */
-export interface QualifiedTag extends QualifiedName {
+export interface QualifiedTag extends QualifiedName, TagState {
   attributes: Record<string, QualifiedAttribute>
   /** The namespaces in scope, by prefix. It inherits from the parent tag. */
   ns: Record<string, string>
-  isSelfClosing: boolean
 }
 
 export interface ProcessingInstruction {
@@ -107,8 +149,9 @@ export type AttributeFor<X extends boolean> =
   X extends true ? QualifiedAttribute : Attribute
 /** The tag of `opentagstart`, which has no attributes yet. */
 export type TagStartFor<X extends boolean> =
-  X extends true ? Pick<QualifiedTag, 'name' | 'attributes' | 'ns'>
-  : Pick<Tag, 'name' | 'attributes'>
+  X extends true ?
+    Pick<QualifiedTag, 'name' | 'attributes' | 'ns' | 'start'>
+  : Pick<Tag, 'name' | 'attributes' | 'start'>
 
 /** Where an error is, as numbers. */
 export interface SAXErrorCause {
@@ -120,6 +163,10 @@ export interface SAXErrorCause {
   column: number
   /** The last character that was read, or '' if there is none. */
   char: string
+  /** For a close tag that does not match, its name. */
+  closeTag?: string
+  /** For a close tag that does not match, the tag that it should close. */
+  openTag?: string
 }
 
 /** An error in the document. With `position: false`, it has no `cause`. */
