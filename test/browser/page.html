@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>sax in a browser</title>
+<script type="module">
+  // The page of test/browser/sax.test.ts. It loads the built ESM files.
+  // The tests read `globals` and call `sax` in the page.
+  const kind = name => typeof globalThis[name]
+  const names = ['Buffer', 'process', 'require', 'module']
+  const before = Object.fromEntries(names.map(n => [n, kind(n)]))
+  const sax = await import('/dist/esm/index.js')
+  const after = Object.fromEntries(names.map(n => [n, kind(n)]))
+  Object.assign(globalThis, { sax, globals: { before, after } })
+</script>

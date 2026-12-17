@@ -23,6 +23,8 @@
     "build": "tshy",
     "prepare": "tshy",
     "test": "ubq",
+    "pretest:browser": "npm run build",
+    "test:browser": "ubq browser install && ubq test/browser/sax.test.ts",
     "preversion": "npm test",
     "postversion": "git push origin --follow-tags",
     "format": "prettier --write . --log-level warn"
@@ -36,11 +38,13 @@
       "test/*.ts"
     ],
     "exclude": [
-      "test/index.js"
+      "test/index.js",
+      "test/browser/**"
     ]
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.0",
     "prettier": "^3.10.3",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "^4.1.4",

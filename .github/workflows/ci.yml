@@ -52,3 +52,24 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The tests of the built files in a real browser page (Chromium).
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Use Nodejs
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install the system libraries of the browser
+        run: npx playwright-core install-deps chromium
+
+      - name: Run Tests in the Browser
+        run: npm run test:browser
