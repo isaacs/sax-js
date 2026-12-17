@@ -35,20 +35,20 @@ test('bytes have the encoding of the XML declaration', () => {
     assert.deepEqual(
       read(
         latin1(
-          `<?xml version="1.0" encoding="ISO-8859-1"?><a>J\xe9r\xf4me</a>`
+          `<?xml version="1.0" encoding="ISO-8859-1"?><a>J\xe9r\xf4me</a>`,
         ),
-        strict
+        strict,
       ),
-      { text: 'Jérôme', encoding: 'iso-8859-1', errors: [] }
+      { text: 'Jérôme', encoding: 'iso-8859-1', errors: [] },
     )
   }
   assert.deepEqual(
     read(
       latin1(
-        `<?xml version='1.0' encoding='Shift_JIS'?><a>\x93\xfa\x96\x7b</a>`
-      )
+        `<?xml version='1.0' encoding='Shift_JIS'?><a>\x93\xfa\x96\x7b</a>`,
+      ),
     ),
-    { text: '日本', encoding: 'shift_jis', errors: [] }
+    { text: '日本', encoding: 'shift_jis', errors: [] },
   )
 })
 

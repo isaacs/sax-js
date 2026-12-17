@@ -52,7 +52,7 @@ test('an error with no handler stops the pipe', async () => {
   const stream = new SAXStream(true)
   await assert.rejects(
     streamOf(['<a></b>', '</a>']).pipeTo(stream),
-    /^Un(expected|matched)/
+    /^Un(expected|matched)/,
   )
 })
 
@@ -61,7 +61,7 @@ test('an error in the last chunk stops the pipe', async () => {
   assert.equal(stream.onerror, undefined)
   await assert.rejects(
     streamOf(['<a>']).pipeTo(stream),
-    /^Unclosed root tag/
+    /^Unclosed root tag/,
   )
 })
 

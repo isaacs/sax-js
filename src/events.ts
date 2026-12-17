@@ -32,7 +32,7 @@ export type EventsOptions<
 
 // Not all browsers can iterate a ReadableStream.
 async function* chunksOf(
-  source: ReadableStream<Chunk> | AsyncIterable<Chunk> | Iterable<Chunk>
+  source: ReadableStream<Chunk> | AsyncIterable<Chunk> | Iterable<Chunk>,
 ): AsyncGenerator<Chunk> {
   if (typeof source === 'string') {
     yield source
@@ -70,7 +70,7 @@ export async function* events<
     | ReadableStream<Chunk>
     | AsyncIterable<Chunk>
     | Iterable<Chunk>,
-  options?: O & EventsOptions<E>
+  options?: O & EventsOptions<E>,
 ): AsyncGenerator<SAXEvent<XmlnsOf<O>, E>[], void, undefined> {
   type Event = SAXEvent<XmlnsOf<O>, E>
   const { strict, events: names, ...opt } = options ?? {}

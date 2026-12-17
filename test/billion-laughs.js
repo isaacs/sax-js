@@ -38,7 +38,7 @@ for (let strictMode of [true, false]) {
       }
       parser.write(BODY).close()
       assert.equal(text, ENTITIES.lol9)
-    }
+    },
   )
 
   test(
@@ -50,12 +50,12 @@ for (let strictMode of [true, false]) {
       parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
 
       parser.write(
-        '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>'
+        '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>',
       )
 
       assert.equal(parser.entityCount, 111)
       parser.close()
-    }
+    },
   )
 
   test(mode + 'should count depth of entities correctly', () => {
@@ -71,7 +71,7 @@ for (let strictMode of [true, false]) {
     parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
     parser
       .write(
-        '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>'
+        '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol2;</lolz>',
       )
       .close()
     assert.equal(text, ENTITIES.lol.repeat(100))
@@ -80,13 +80,13 @@ for (let strictMode of [true, false]) {
       () => {
         parser.ENTITIES = { ...parser.ENTITIES, ...ENTITIES }
         parser.write(
-          '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol3;</lolz>'
+          '<?xml version="1.0"?><!DOCTYPE lolz [<!ELEMENT lolz (#PCDATA)>]><lolz>&lol3;</lolz>',
         )
       },
       {
         message:
           'Parsed entity depth exceeds max entity depth\nLine: 0\nColumn: 93\nChar: ;',
-      }
+      },
     )
   })
 
@@ -106,9 +106,9 @@ for (let strictMode of [true, false]) {
         {
           message:
             'Parsed entity count exceeds max entity count\nLine: 0\nColumn: 4509\nChar: ;',
-        }
+        },
       )
-    }
+    },
   )
 
   test(
@@ -127,8 +127,8 @@ for (let strictMode of [true, false]) {
         {
           message:
             'Parsed entity depth exceeds max entity depth\nLine: 0\nColumn: 100\nChar: ;',
-        }
+        },
       )
-    }
+    },
   )
 }

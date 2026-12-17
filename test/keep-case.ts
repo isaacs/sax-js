@@ -32,7 +32,7 @@ test('keepCase keeps the names, and finds tags in any case', () => {
   assert.deepEqual(read(xml, { keepCase: true }), expected)
   assert.deepEqual(
     read(xml, { keepCase: true, lowercase: true }),
-    expected
+    expected,
   )
 })
 

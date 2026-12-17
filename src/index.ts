@@ -9,7 +9,7 @@ export type { Chunk } from './events.ts'
 /** Make a parser. The same as `new SAXParser(strict, opt)`. */
 export const parser = <const O extends SAXOptions = {}>(
   strict?: boolean,
-  opt?: O
+  opt?: O,
 ): SAXParser<XmlnsOf<O>> =>
   new SAXParser<XmlnsOf<O>>(strict, opt as SAXOptions & { xmlns?: any })
 

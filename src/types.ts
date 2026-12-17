@@ -151,12 +151,12 @@ export interface Namespace {
 /** The tag type for the value `X` of the `xmlns` option. */
 export type TagFor<X extends boolean> = X extends true ? QualifiedTag : Tag
 /** The attribute type for the value `X` of the `xmlns` option. */
-export type AttributeFor<X extends boolean> =
-  X extends true ? QualifiedAttribute : Attribute
+export type AttributeFor<X extends boolean> = X extends true
+  ? QualifiedAttribute
+  : Attribute
 /** The tag of `opentagstart`, which has no attributes yet. */
-export type TagStartFor<X extends boolean> =
-  X extends true ?
-    Pick<QualifiedTag, 'name' | 'attributes' | 'ns' | 'start'>
+export type TagStartFor<X extends boolean> = X extends true
+  ? Pick<QualifiedTag, 'name' | 'attributes' | 'ns' | 'start'>
   : Pick<Tag, 'name' | 'attributes' | 'start'>
 
 /** Where an error is, as numbers. */
@@ -207,9 +207,13 @@ export type SAXEventName = keyof SAXEvents
 /** The `on...` handlers. `this` is the parser. */
 export type SAXHandlers<X extends boolean = false> = {
   [E in SAXEventName as `on${E}`]?:
-    ((this: SAXParser<X>, data: SAXEvents<X>[E]) => void) | null
+    | ((this: SAXParser<X>, data: SAXEvents<X>[E]) => void)
+    | null
 }
 
 /** The value of `xmlns` in the options `O`. */
-export type XmlnsOf<O extends SAXOptions> =
-  O extends { xmlns: infer X extends boolean } ? X : false
+export type XmlnsOf<O extends SAXOptions> = O extends {
+  xmlns: infer X extends boolean
+}
+  ? X
+  : false

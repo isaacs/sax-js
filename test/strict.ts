@@ -41,7 +41,7 @@ test('more than one root tag is an error', () => {
   ])
   assert.throws(
     () => sax.parser(true).write('<a/><b/>').close(),
-    /^More than one root tag\nLine: 0\nColumn: 6\nChar: b$/
+    /^More than one root tag\nLine: 0\nColumn: 6\nChar: b$/,
   )
   // all that is after the root is text
   assert.deepEqual(read('<a/><b/>', false), [
@@ -65,7 +65,7 @@ test('a duplicate attribute is an error, and the first one wins', () => {
   ])
   assert.deepEqual(
     read('<a b="1" b="2" c="3"/>', true, { xmlns: true })[0],
-    expect[0]
+    expect[0],
   )
   assert.deepEqual(read('<a b="1" B="2"/>')[0], [
     'open',
@@ -93,7 +93,7 @@ test('a processing instruction with no name is an error', () => {
   for (const xml of ['<??>', '<? x?>']) {
     assert.throws(
       () => sax.parser(true).write(xml).close(),
-      /without a name/
+      /without a name/,
     )
     sax.parser(false).write(xml).close()
   }
@@ -169,7 +169,7 @@ test('the position counts the input, and not the changed line ends', () => {
     assert.equal(p.position, xml.length)
     assert.deepEqual(
       starts.map(i => xml.slice(i - 1, i + 1)),
-      ['<a', '<b', '<b', '<b']
+      ['<a', '<b', '<b', '<b'],
     )
     const position = xml.indexOf('</c>') + 4
     const cause = {
@@ -293,7 +293,7 @@ test('an XML declaration must be valid, and at the start', () => {
   for (const doc of [`<a>${xml}</a>`, '<a><?XML?></a>']) {
     assert.throws(
       () => sax.parser(true).write(doc).close(),
-      /^(XML declaration not|Invalid processing)/
+      /^(XML declaration not|Invalid processing)/,
     )
     sax.parser(false).write(doc).close()
   }
@@ -333,7 +333,7 @@ test('an empty document is an error', async () => {
   assert.throws(() => sax.parser(true).close(), /^Empty document/)
   await assert.rejects(
     new sax.SAXStream(true).getWriter().close(),
-    /^Empty document/
+    /^Empty document/,
   )
   await assert.rejects(async () => {
     for await (const _ of sax.events('', { strict: true })) continue
@@ -415,6 +415,6 @@ test('an attribute with no value, at the end of a tag', () => {
   })
   assert.deepEqual(
     Object.keys(read('<a B c >', false, { xmlns: true, ...opt })[0][2]),
-    ['b', 'c']
+    ['b', 'c'],
   )
 })

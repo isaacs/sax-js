@@ -1,6 +1,6 @@
 import { assert, test } from 'ubqtest'
-import { SAXParser, parser as create } from '../src/index.ts'
-import type { QualifiedAttribute } from '../src/index.ts'
+import { parser as create } from '../src/index.ts'
+import type { QualifiedAttribute, SAXParser } from '../src/index.ts'
 
 const errorsOf = (parser: SAXParser<boolean>) => {
   const errors: string[] = []
@@ -90,7 +90,7 @@ test('position: false gives no place', () => {
   assert.equal(message, 'Unmatched closing tag: b')
   assert.deepEqual(
     [parser.position, parser.line, parser.column],
-    [0, 0, 0]
+    [0, 0, 0],
   )
 })
 
@@ -196,7 +196,7 @@ test(
     const ms = Date.now() - start
     // about 100 ms, or many minutes if it is not linear
     assert(ms < 20_000, `took ${ms} ms`)
-  }
+  },
 )
 
 test('a handler can close the parser', () => {

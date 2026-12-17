@@ -39,7 +39,11 @@
     "test:browser": "ubq browser install && ubq test/browser/sax.test.ts",
     "preversion": "npm test",
     "postversion": "git push origin --follow-tags",
-    "format": "prettier --write . --log-level warn",
+    "posttest": "npm run lint",
+    "postsnap": "npm run lint",
+    "format": "oxfmt",
+    "lint": "oxlint --fix src test",
+    "postlint": "npm run format",
     "typedoc": "typedoc"
   },
   "engines": {
@@ -57,8 +61,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "playwright-core": "^1.66.0",
-    "prettier": "^3.10.3",
     "rolldown": "^1.5.1",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "^5.0.0",

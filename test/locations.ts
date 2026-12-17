@@ -65,7 +65,7 @@ for (const strict of [true, false]) {
             '<',
             '<!--y',
             '<',
-          ]
+          ],
         )
       })
     }
@@ -79,7 +79,7 @@ test('locations of attributes that are not valid XML', () => {
         xmlns,
         keepCase: true,
       }),
-      ['<a', 'b', '1', 'c', 'd', 'e', '2', 'f', '3', 'g', '<']
+      ['<a', 'b', '1', 'c', 'd', 'e', '2', 'f', '3', 'g', '<'],
     )
   }
 })

@@ -37,11 +37,11 @@ const names = [
 ]
 const entities =
   '&amp; &lt; &gt; &quot; &#65; &#x41; &#X41; &#0; &#xD800; &#; &AMP; &eacute; &nope; &e1; &e2; &e3; &e4; &; & &x &x< &1; &#065; &#e5; &#E5; &#65x; &a#b; &constructor;'.split(
-    ' '
+    ' ',
   )
 const junk =
   '< > </ /> <! <!- <!-- -- --> ---> <![CDATA[ ]] ]]> ]]]> <? ?> ?? " \' = / & ; [ ] ! - \n \r \r\n \t   ﻿ 0 é 😀 <!DOCTYPE <!doctype <!ENTITY </script> <script> <a <b/ xmlns'.split(
-    ' '
+    ' ',
   )
 const words = [
   'x',
@@ -81,12 +81,13 @@ const attribute = (r: Rand): string => {
   const space = () => pick(r, ['', '', '', ' ', '\n '])
   return (
     pick(r, [' ', ' ', ' ', '\n', '']) +
-    (r() < 0.85 ?
-      name + space() + '=' + space() + pick(r, ['"', "'"]) + value()
-    : r() < 0.5 ? name + '=' + value()
-    : name + space()
+    (r() < 0.85
+      ? name + space() + '=' + space() + pick(r, ['"', "'"]) + value()
+      : r() < 0.5
+        ? name + '=' + value()
+        : name + space()
     ).replace(/(["'])((?:(?!\1)[^])*)$/, (_, q, v) =>
-      r() < 0.97 ? q + v + q : q + v
+      r() < 0.97 ? q + v + q : q + v,
     )
   )
 }
@@ -167,22 +168,21 @@ const split = (r: Rand, s: string) => {
 
 // `__proto__` must show as a property, so list the entries.
 const plain = (data: any): any =>
-  data instanceof Error ? data.message
-  : data && typeof data === 'object' ?
-    Object.entries(data).map(([k, v]) => [k, plain(v)])
-  : data
+  data instanceof Error
+    ? data.message
+    : data && typeof data === 'object'
+      ? Object.entries(data).map(([k, v]) => [k, plain(v)])
+      : data
 
 // In strict mode, this version changes line ends to \n, and white space in
 // attributes to spaces. Make that the same in an entry of the log.
 const plainSpace = (entry: string) =>
-  (
-    /^\["(attribute|opentagstart|opentag|opennamespace|closenamespace|error","xmlns|error","xml|throw","xmlns|throw","xml)[":]/.test(
-      entry
-    )
-  ) ?
-    // not if the \n is the one before the place of an error
-    entry.replace(/\\r\\n(?!Line: )|\\[rnt]/g, ' ')
-  : entry.replace(/\\r\\n|\\r/g, '\\n')
+  /^\["(attribute|opentagstart|opentag|opennamespace|closenamespace|error","xmlns|error","xml|throw","xmlns|throw","xml)[":]/.test(
+    entry,
+  )
+    ? // not if the \n is the one before the place of an error
+      entry.replace(/\\r\\n(?!Line: )|\\[rnt]/g, ' ')
+    : entry.replace(/\\r\\n|\\r/g, '\\n')
 
 // If a tag has two events for one attribute. 1.8 does that if the second has
 // no value.
@@ -191,7 +191,7 @@ const repeatsAttribute = (log: string[]) => {
   return log.some(entry => {
     if (entry.startsWith('["opentagstart"')) names.clear()
     const name = /^\["attribute",\[\["name",("(?:[^"\\]|\\.)*")/.exec(
-      entry
+      entry,
     )?.[1]
     if (name === undefined) return false
     const isRepeat = names.has(name)
@@ -212,7 +212,7 @@ const run = (
   parser: any,
   chunks: string[],
   resume: boolean,
-  events: string[]
+  events: string[],
 ) => {
   const log: string[] = []
   // After a write that throws, 1.8 gives an old character in the message
@@ -303,7 +303,7 @@ test(
       // The parser does less if there is no handler.
       const keep = r() < 0.5 ? 1 : r()
       const events = v1.EVENTS.filter(
-        (type: string) => type === 'error' || r() < keep
+        (type: string) => type === 'error' || r() < keep,
       )
 
       const max = v1.MAX_BUFFER_LENGTH
@@ -338,21 +338,21 @@ test(
       if (all.some(e => /\["uri",(null|\[)/.test(e))) continue
       const types = [...events, 'throw']
       let expect = all.filter(e =>
-        types.some(type => e.startsWith(`["${type}"`))
+        types.some(type => e.startsWith(`["${type}"`)),
       )
 
       let { log: actual } = run(
         sax.parser(strict, opt),
         chunks,
         resume,
-        events
+        events,
       )
       if (strict) {
         // In strict mode, this version has more errors. In a program that
         // continues after them, the other events are the same.
         const isRoot2 = (e: string) =>
           /^\["(opentagstart"|error","Unexpected end).*,\[true,true,false\],"",/.test(
-            e
+            e,
           )
         const isNoName = (e: string) =>
           e.startsWith('["processinginstruction",[["name",""]')
@@ -361,7 +361,7 @@ test(
         if (all.some(e => e.includes('Unmatched closing tag'))) continue
         const isNew = (e: string) =>
           /^\["(error|throw)","(Duplicate attribute|More than one root|Processing instruction without|Invalid processing|XML declaration not|Invalid XML|Empty document)/.test(
-            e
+            e,
           )
         if (!resume && actual.some(isNew)) continue
         // The length of a token is not the same with other line ends.
@@ -386,10 +386,10 @@ test(
             `event ${i}`,
             `1.8: ${expect[i]}`,
             `now: ${actual[i]}`,
-          ].join('\n')
+          ].join('\n'),
         )
       }
     }
     assert(true)
-  }
+  },
 )

@@ -91,7 +91,7 @@ test('fails in strict mode when declared encoding conflicts with detected utf-16
   await writer.close()
   assert.equal(
     error,
-    'XML declaration encoding UTF-8 does not match detected stream encoding UTF-16LE\nLine: 0\nColumn: 38\nChar: >'
+    'XML declaration encoding UTF-8 does not match detected stream encoding UTF-16LE\nLine: 0\nColumn: 38\nChar: >',
   )
 })
 

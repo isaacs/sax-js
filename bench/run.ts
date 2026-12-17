@@ -22,12 +22,12 @@ const split = (s: string, kind: 'string' | 'bytes') => {
   const chunks: (string | Buffer)[] = []
   for (let i = 0; i < data.length; i += chunkSize) {
     chunks.push(
-      typeof data === 'string' ?
-        // make a flat copy, as a file read would give
-        Buffer.from(data.slice(i, i + chunkSize), 'utf16le').toString(
-          'utf16le'
-        )
-      : data.subarray(i, i + chunkSize)
+      typeof data === 'string'
+        ? // make a flat copy, as a file read would give
+          Buffer.from(data.slice(i, i + chunkSize), 'utf16le').toString(
+            'utf16le',
+          )
+        : data.subarray(i, i + chunkSize),
     )
   }
   return chunks
@@ -119,7 +119,7 @@ if (opt.child) {
     rows.push([
       p.name,
       ...names.map(n =>
-        out[n].error ? 'error' : out[n].mbs + (out[n].same ? '' : '*')
+        out[n].error ? 'error' : out[n].mbs + (out[n].same ? '' : '*'),
       ),
       Number.isNaN(mean) ? '-' : String(Math.round(mean)),
       p.skips ?? '',
@@ -129,21 +129,21 @@ if (opt.child) {
   const head = ['MB/s, more is better', ...names, 'mean', 'does not do']
   const table = [head, ...rows]
   const widths = head.map((_, c) =>
-    Math.max(...table.map(row => row[c]!.length))
+    Math.max(...table.map(row => row[c]!.length)),
   )
   console.log(
-    `node ${process.version}, chunks of ${chunkSize}, * = content not the same as sax 1.8\n`
+    `node ${process.version}, chunks of ${chunkSize}, * = content not the same as sax 1.8\n`,
   )
   for (const row of table) {
     console.log(
       row
         .map((v, c) =>
-          c === 0 || c === head.length - 1 ?
-            v.padEnd(widths[c]!)
-          : v.padStart(widths[c]!)
+          c === 0 || c === head.length - 1
+            ? v.padEnd(widths[c]!)
+            : v.padStart(widths[c]!),
         )
         .join('  ')
-        .trimEnd()
+        .trimEnd(),
     )
   }
 }

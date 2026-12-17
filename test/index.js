@@ -27,7 +27,7 @@ export function test(options) {
 
       if (!expect[e]) {
         assert.fail(
-          'did not expect this event: ' + JSON.stringify([ev, n])
+          'did not expect this event: ' + JSON.stringify([ev, n]),
         )
         return
       }

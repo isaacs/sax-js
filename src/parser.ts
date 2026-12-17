@@ -9,7 +9,6 @@ import type {
   SAXHandlers,
   SAXLocation,
   SAXOptions,
-  Tag,
   TagFor,
 } from './types.ts'
 
@@ -141,6 +140,7 @@ const names: string[] = new Array(NAME_SLOTS).fill('')
 
 /** The engine's own copy of a string that is a key. */
 const keyOf = (s: string) => {
+  // oxlint-disable-next-line eslint/guard-for-in
   for (const key in { [s]: 0 }) return key
   return s
 }
@@ -253,7 +253,7 @@ const readEncoding = (b: Uint8Array, isEnd: boolean) => {
     return isEnd || b.length > MAX_DECLARATION ? 'utf8' : null
   }
   const declared = declaredEncoding(
-    String.fromCharCode(...b.subarray(0, end))
+    String.fromCharCode(...b.subarray(0, end)),
   )
   try {
     const { encoding } = new TextDecoder(declared)
@@ -456,7 +456,7 @@ export class SAXParser<X extends boolean = false> {
 
   #setEntities() {
     this.ENTITIES = Object.create(
-      this.opt.strictEntities ? XML_ENTITIES : ENTITIES
+      this.opt.strictEntities ? XML_ENTITIES : ENTITIES,
     )
   }
 
@@ -486,7 +486,7 @@ export class SAXParser<X extends boolean = false> {
     while (this.#nextCRLF < i - 1) {
       const next = this.#raw.indexOf(
         '\r\n',
-        this.#nextCRLF + this.#removed + 2
+        this.#nextCRLF + this.#removed + 2,
       )
       this.#removed++
       this.#nextCRLF = next === -1 ? Infinity : next - this.#removed
@@ -598,9 +598,9 @@ export class SAXParser<X extends boolean = false> {
     this.#isIdle = false
     if (typeof chunk !== 'string') {
       chunk =
-        chunk instanceof Uint8Array ?
-          this.#decode(chunk, false)
-        : String(chunk)
+        chunk instanceof Uint8Array
+          ? this.#decode(chunk, false)
+          : String(chunk)
     }
 
     // An entity, or a handler, can call write() while a chunk is read. Then
@@ -621,8 +621,9 @@ export class SAXParser<X extends boolean = false> {
       this.#parse(buf)
     } finally {
       const isDone = this.#i === buf.length
-      const end =
-        isDone ? (chunk as string).length : this.#rawIndex(this.#i)
+      const end = isDone
+        ? (chunk as string).length
+        : this.#rawIndex(this.#i)
       if (!isInner && end > 0) {
         this.#sawCR = (chunk as string).charCodeAt(end - 1) === CR
       }
@@ -813,7 +814,7 @@ export class SAXParser<X extends boolean = false> {
   #error(
     message: string,
     c = this.#buf.charAt(this.#i - 1),
-    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>
+    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>,
   ) {
     this.#flushText()
     let cause: SAXErrorCause | undefined
@@ -830,7 +831,7 @@ export class SAXParser<X extends boolean = false> {
 
   #strictFail(
     message: string,
-    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>
+    details?: Pick<SAXErrorCause, 'closeTag' | 'openTag'>,
   ) {
     if (this.strict) this.#error(message, undefined, details)
   }
@@ -843,11 +844,11 @@ export class SAXParser<X extends boolean = false> {
   }
 
   #fixCase(name: string) {
-    return (
-      this.strict || this.opt.keepCase ? name
-      : this.opt.lowercase ? toLower(name)
-      : toUpper(name)
-    )
+    return this.strict || this.opt.keepCase
+      ? name
+      : this.opt.lowercase
+        ? toLower(name)
+        : toUpper(name)
   }
 
   /** To find the tag for a close tag, if the case can differ. */
@@ -872,7 +873,8 @@ export class SAXParser<X extends boolean = false> {
     let tag
     if (this.#xmlns) {
       const parent = this.tags[this.tags.length - 1] as
-        QualifiedTag | undefined
+        | QualifiedTag
+        | undefined
       tag = { name, attributes: {}, ns: parent ? parent.ns : this.#rootNS }
     } else if (this.onopentagstart) {
       tag = { name, attributes: {} }
@@ -923,11 +925,11 @@ export class SAXParser<X extends boolean = false> {
     if (prefix === 'xmlns') {
       if (local === 'xml' && value !== XML_NAMESPACE) {
         this.#strictFail(
-          `xml: prefix must be bound to ${XML_NAMESPACE}\nActual: ${value}`
+          `xml: prefix must be bound to ${XML_NAMESPACE}\nActual: ${value}`,
         )
       } else if (local === 'xmlns' && value !== XMLNS_NAMESPACE) {
         this.#strictFail(
-          `xmlns: prefix must be bound to ${XMLNS_NAMESPACE}\nActual: ${value}`
+          `xmlns: prefix must be bound to ${XMLNS_NAMESPACE}\nActual: ${value}`,
         )
       } else {
         const parentNS = this.#parentNS()
@@ -954,7 +956,7 @@ export class SAXParser<X extends boolean = false> {
     tag.uri = lookup(tag.ns, tag.prefix)
     if (tag.prefix && !tag.uri) {
       this.#strictFail(
-        'Unbound namespace prefix: ' + JSON.stringify(this.#tagName)
+        'Unbound namespace prefix: ' + JSON.stringify(this.#tagName),
       )
       tag.uri = tag.prefix
     }
@@ -975,14 +977,14 @@ export class SAXParser<X extends boolean = false> {
         attribute.uri = lookup(tag.ns, prefix)
         if (prefix !== 'xmlns' && !attribute.uri) {
           this.#strictFail(
-            'Unbound namespace prefix: ' + JSON.stringify(prefix)
+            'Unbound namespace prefix: ' + JSON.stringify(prefix),
           )
           attribute.uri = prefix
         }
       }
       this.#flushText()
       this.onattribute?.(
-        attribute as Parameters<NonNullable<typeof this.onattribute>>[0]
+        attribute as Parameters<NonNullable<typeof this.onattribute>>[0],
       )
     }
   }
@@ -1163,7 +1165,7 @@ export class SAXParser<X extends boolean = false> {
     const declared = declaredEncoding(body)
     if (declared && !encodingsMatch(this.encoding, declared)) {
       this.#error(
-        `XML declaration encoding ${declared} does not match detected stream encoding ${this.encoding.toUpperCase()}`
+        `XML declaration encoding ${declared} does not match detected stream encoding ${this.encoding.toUpperCase()}`,
       )
     }
   }
@@ -1250,8 +1252,9 @@ export class SAXParser<X extends boolean = false> {
             const last = this.tags.length - 1
             if (last === -1) break
             // This is nearly always the tag that was opened last.
-            const name =
-              this.strict ? this.tags[last]!.name : this.#rawNames[last]!
+            const name = this.strict
+              ? this.tags[last]!.name
+              : this.#rawNames[last]!
             const end = i + name.length
             if (
               end < len &&
@@ -1444,7 +1447,7 @@ export class SAXParser<X extends boolean = false> {
             this.#openTag(true)
           } else {
             this.#strictFail(
-              'Forward-slash in opening tag not followed by >'
+              'Forward-slash in opening tag not followed by >',
             )
             this.#state = ATTRIB
           }
@@ -1499,9 +1502,11 @@ export class SAXParser<X extends boolean = false> {
             if (i === len) break
           }
           const returnState =
-            this.#state === TEXT_ENTITY ? TEXT
-            : this.#state === ATTRIB_VALUE_ENTITY_Q ? ATTRIB_VALUE_QUOTED
-            : ATTRIB_VALUE_UNQUOTED
+            this.#state === TEXT_ENTITY
+              ? TEXT
+              : this.#state === ATTRIB_VALUE_ENTITY_Q
+                ? ATTRIB_VALUE_QUOTED
+                : ATTRIB_VALUE_UNQUOTED
           this.#i = ++i
           if (c === SEMI) {
             this.#endEntity(returnState)
@@ -1972,9 +1977,11 @@ export class SAXParser<X extends boolean = false> {
         else this.#doctype += s
         if (end === len) return len
         this.#state =
-          this.#state === SGML_DECL_QUOTED ? SGML_DECL
-          : this.#state === DOCTYPE_QUOTED ? DOCTYPE
-          : DOCTYPE_DTD
+          this.#state === SGML_DECL_QUOTED
+            ? SGML_DECL
+            : this.#state === DOCTYPE_QUOTED
+              ? DOCTYPE
+              : DOCTYPE_DTD
         return end + 1
       }
 

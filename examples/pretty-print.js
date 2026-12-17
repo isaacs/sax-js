@@ -16,7 +16,7 @@ const printer = new SAXStream(false, { lowercase: true, trim: true })
 printer.onopentag = tag => {
   const attributes = Object.entries(tag.attributes)
   print(
-    `<${tag.name}${attributes.map(([k, v]) => ` ${k}="${escape(v)}"`).join('')}>`
+    `<${tag.name}${attributes.map(([k, v]) => ` ${k}="${escape(v)}"`).join('')}>`,
   )
   level++
 }

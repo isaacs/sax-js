@@ -21,7 +21,7 @@ export class Result {
   }
   openQualified(
     name: string,
-    attributes: Record<string, { value: string }>
+    attributes: Record<string, { value: string }>,
   ) {
     this.opens++
     this.nameLength += name.length
@@ -73,9 +73,9 @@ const saxV2 =
     return (chunks, r) => {
       const p = sax.parser(strict, opt)
       p.onopentag = (t: any) =>
-        'ns' in t ?
-          r.openQualified(t.name, t.attributes)
-        : r.open(t.name, t.attributes)
+        'ns' in t
+          ? r.openQualified(t.name, t.attributes)
+          : r.open(t.name, t.attributes)
       p.onclosetag = (n: string) => r.close(n)
       p.ontext = p.oncdata = (s: string) => r.text(s)
       for (const c of chunks) p.write(c)
@@ -164,7 +164,7 @@ export const parsers: Adapter[] = [
             onclosetag: n => r.close(n),
             ontext: s => r.text(s),
           },
-          { xmlMode: true, decodeEntities: true }
+          { xmlMode: true, decodeEntities: true },
         )
         for (const c of chunks) p.write(c)
         p.end()
@@ -225,7 +225,7 @@ export const parsers: Adapter[] = [
     load: async () => {
       const { SAXParser, SaxEventType: T } = require('sax-wasm')
       const wasm = readFileSync(
-        require.resolve('sax-wasm/lib/sax-wasm.wasm')
+        require.resolve('sax-wasm/lib/sax-wasm.wasm'),
       )
       const p = new SAXParser(T.OpenTag | T.CloseTag | T.Text | T.Cdata)
       await p.prepareWasm(wasm)

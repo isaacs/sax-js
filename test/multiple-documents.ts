@@ -15,7 +15,7 @@ const read = (parts: string[], strict: boolean, opt: SAXOptions = {}) => {
         const value =
           data instanceof Error ? data.message.split('\n')[0] : data
         log.push(
-          JSON.stringify([type, value, p.sawRoot, p.closedRoot, p.tags])
+          JSON.stringify([type, value, p.sawRoot, p.closedRoot, p.tags]),
         )
         if (type === 'error') p.resume()
       },
@@ -43,13 +43,13 @@ test('the events are the same as for each document on its own', () => {
       for (const first of documents) {
         for (const second of documents) {
           const expected = [first, second, first].flatMap(xml =>
-            read([xml], strict, opt)
+            read([xml], strict, opt),
           )
           const xml = first + second + first
           for (const parts of [[xml], [...xml]]) {
             assert.deepEqual(
               read(parts, strict, { ...opt, multipleDocuments }),
-              expected
+              expected,
             )
           }
         }

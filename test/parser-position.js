@@ -23,7 +23,7 @@ test('parser position, one write', () => {
       ['opentag', { position: 5, startTagPosition: 1 }],
       ['text', { position: 19, startTagPosition: 14 }],
       ['closetag', { position: 19, startTagPosition: 14 }],
-    ]
+    ],
   )
 })
 
@@ -35,6 +35,6 @@ test('parser position, split write', () => {
       ['opentag', { position: 5, startTagPosition: 1 }],
       ['text', { position: 19, startTagPosition: 14 }],
       ['closetag', { position: 19, startTagPosition: 14 }],
-    ]
+    ],
   )
 })

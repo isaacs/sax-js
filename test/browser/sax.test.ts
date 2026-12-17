@@ -148,7 +148,9 @@ test('events() reads a web stream', { timeout }, async () => {
     })) {
       for (const e of list) {
         seen.push(
-          e.type === 'opentag' ? `<${e.data.name}>` : `${e.type}:${e.data}`
+          e.type === 'opentag'
+            ? `<${e.data.name}>`
+            : `${e.type}:${e.data}`,
         )
       }
     }

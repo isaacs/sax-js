@@ -135,7 +135,7 @@ const moves: Record<string, () => void | Promise<void>> = {
         write(c) {
           seen += d.decode(c, { stream: true }).length
         },
-      })
+      }),
     )
   },
   'pipeThrough TextDecoderStream, then pipeTo': () =>

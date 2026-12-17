@@ -18,7 +18,7 @@ for (const [name, fn] of load) {
     assert.deepEqual(names.sort(), Object.keys(source).sort())
     assert.deepEqual(
       Object.keys(sax.default).sort(),
-      Object.keys(source.default).sort()
+      Object.keys(source.default).sort(),
     )
 
     const p = sax.parser(true)

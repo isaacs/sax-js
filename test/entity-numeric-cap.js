@@ -32,7 +32,7 @@ for (const strict of [true, false]) {
   test(mode + 'named entities count', () => {
     assert.throws(
       () => parse({ maxEntityCount: 3 }, '<r>&foo;&foo;&foo;&foo;</r>'),
-      /^Parsed entity count exceeds max entity count/
+      /^Parsed entity count exceeds max entity count/,
     )
   })
 }

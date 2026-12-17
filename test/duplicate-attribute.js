@@ -55,9 +55,9 @@ for (const strict of [true, false]) {
 
     assert.deepEqual(
       errors,
-      strict ?
-        ['Duplicate attribute: xmlns:p', 'Duplicate attribute: p:a']
-      : []
+      strict
+        ? ['Duplicate attribute: xmlns:p', 'Duplicate attribute: p:a']
+        : [],
     )
     // the first one wins, as it does without xmlns
     assert.deepEqual(seen, [

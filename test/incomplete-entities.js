@@ -90,7 +90,7 @@ cases.forEach(function (entry) {
       assert.deepEqual(
         position,
         [xml.length, lines.length - 1, lines[lines.length - 1].length],
-        'position at split ' + split
+        'position at split ' + split,
       )
     }
   })
