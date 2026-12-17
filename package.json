@@ -27,7 +27,8 @@
     "test:browser": "ubq browser install && ubq test/browser/sax.test.ts",
     "preversion": "npm test",
     "postversion": "git push origin --follow-tags",
-    "format": "prettier --write . --log-level warn"
+    "format": "prettier --write . --log-level warn",
+    "typedoc": "typedoc"
   },
   "engines": {
     "node": ">=22"
@@ -48,6 +49,7 @@
     "prettier": "^3.10.3",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "^4.1.4",
+    "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "ubqtest": "^1.9.0"
   },

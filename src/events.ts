@@ -7,7 +7,7 @@ import type {
   XmlnsOf,
 } from './types.ts'
 
-type Chunk = string | Uint8Array
+export type Chunk = string | Uint8Array
 
 /** The events that `events()` can give. It throws an error instead. */
 export type IterableEventName = Exclude<
