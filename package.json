@@ -32,8 +32,8 @@
     "project": "./tsconfig.build.json"
   },
   "scripts": {
-    "build": "tshy && bash scripts/build.sh",
-    "prepare": "tshy && bash scripts/build.sh",
+    "build": "tshy && rolldown -c",
+    "prepare": "npm run build",
     "test": "ubq",
     "pretest:browser": "npm run build",
     "test:browser": "ubq browser install && ubq test/browser/sax.test.ts",
@@ -57,9 +57,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.3",
+    "rolldown": "^1.5.1",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "^5.0.0",
     "typedoc": "^0.28.20",

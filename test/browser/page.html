@@ -7,7 +7,7 @@
   const kind = name => typeof globalThis[name]
   const names = ['Buffer', 'process', 'require', 'module']
   const before = Object.fromEntries(names.map(n => [n, kind(n)]))
-  const sax = await import('/dist/esm/index.js')
+  const sax = await import('/dist/esm/index.min.js')
   const after = Object.fromEntries(names.map(n => [n, kind(n)]))
   Object.assign(globalThis, { sax, globals: { before, after } })
 </script>
