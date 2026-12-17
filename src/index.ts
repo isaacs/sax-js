@@ -4,6 +4,7 @@ import { events } from './events.ts'
 import { MAX_BUFFER_LENGTH, SAXParser } from './parser.ts'
 import { SAXStream } from './stream.ts'
 import type { SAXOptions, XmlnsOf } from './types.ts'
+export type { Chunk } from './events.ts'
 
 /** Make a parser. The same as `new SAXParser(strict, opt)`. */
 export const parser = <const O extends SAXOptions = {}>(
