@@ -46,12 +46,9 @@ test('the events are the same as for each document on its own', () => {
             read([xml], strict, opt)
           )
           const xml = first + second + first
-          for (let i = 0; i <= xml.length; i++) {
+          for (const parts of [[xml], [...xml]]) {
             assert.deepEqual(
-              read([xml.slice(0, i), xml.slice(i)], strict, {
-                ...opt,
-                multipleDocuments,
-              }),
+              read(parts, strict, { ...opt, multipleDocuments }),
               expected
             )
           }
