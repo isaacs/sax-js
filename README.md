@@ -218,7 +218,11 @@ If it's `true`, then wait for the `ready` event to write again.
 
 `opt` - Any options passed into the constructor.
 
-`tag` - The current tag being dealt with.
+`tag` - The current tag being dealt with. For the events of a tag, it is
+that tag. For other events, such as `text`, it is the tag that they are in,
+or `null` outside the root tag.
+
+`tags` - The tags that are open, from the root tag to the innermost.
 
 And a bunch of other stuff that you probably shouldn't touch.
 

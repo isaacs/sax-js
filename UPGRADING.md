@@ -51,6 +51,10 @@ These are now errors. If you call `resume()` in your `onerror` handler, then the
 - More than one root tag (`<a/><b/>`). The other events are the same as before.
 - An attribute that is in a tag two times (`<a b="1" b="2"/>`). The first one wins, as before.
 - A processing instruction with no name (`<??>`). It gives no event.
+- An XML declaration (`<?xml version="1.0"?>`) that is not valid, or not at the start of the document. White space before it is an error too. This is easy to get in a template literal. Use `trim()` on the input to fix it.
+- An empty document, or one with only white space.
+
+A close tag with nothing to close (`<a></b></a>`) was an error before, and still is. But `</b>` is no longer text too.
 
 White space is now as the XML specification says:
 
@@ -63,6 +67,8 @@ Loose mode has none of these changes.
 
 ## Bugs fixed that can change what you get
 
+- `parser.tag` is now the tag that an event is in. Before, in `ontext` it could be the next tag, and after `onopentag` it was `null`. The tag is also still in `parser.tags` for the last text in it.
+- In loose mode, `<br clear />` closes the tag, and the name of the attribute has the same case as others. If an attribute is in a tag two times, then the first one wins, also if the second has no value.
 - A `<!DOCTYPE>` no longer turns off the buffer limit.
 - With `xmlns`, an attribute with no value (`<a b c="d">`) has the same fields as others. Before, it was a string in `tag.attributes`.
 - With `xmlns`, names such as `constructor` are not namespace prefixes, unless the document declares them.

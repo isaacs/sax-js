@@ -210,3 +210,187 @@ test('an error has its place in cause', () => {
     assert.equal((er as SAXError).cause?.position, 6)
   }
 })
+
+test('an XML declaration must be valid, and at the start', () => {
+  const errors = (xml: string, strict = true) =>
+    read(xml, strict)
+      .filter(([type]: string[]) => type === 'error')
+      .map(([, message]: string[]) => message)
+  const misplaced = 'XML declaration not at the start of the document'
+  const invalid = 'Invalid XML declaration'
+
+  for (const body of [
+    'version="1.0"',
+    "version='1.1' ",
+    'version = "1.0"  encoding = "utf-8"',
+    'version="1.0" encoding="UTF-8" standalone="yes"',
+    'version="1.0"\r\nstandalone=\'no\'',
+  ]) {
+    assert.deepEqual(errors(`<?xml ${body}?><a/>`), [], body)
+    assert.deepEqual(errors(`\ufeff<?xml ${body}?><a/>`), [], body)
+  }
+  for (const body of [
+    '',
+    'encoding="utf-8"',
+    'version="2.0"',
+    'version="1.0\'',
+    'Version="1.0"',
+    'version="1.0"encoding="utf-8"',
+    'version="1.0" standalone="yes" encoding="utf-8"',
+    'version="1.0" standalone="maybe"',
+    'version="1.0" encoding="8"',
+    'version="1.0" x="y"',
+  ]) {
+    assert.deepEqual(errors(`<?xml ${body}?><a/>`), [invalid], body)
+    assert.deepEqual(errors(`<?xml ${body}?><a/>`, false), [], body)
+  }
+
+  const xml = '<?xml version="1.0"?>'
+  for (const doc of [
+    `\n${xml}<a/>`,
+    `\ufeff ${xml}<a/>`,
+    `<a/>${xml}`,
+    `<a>${xml}</a>`,
+    `${xml}${xml}<a/>`,
+    `<!DOCTYPE a [${xml}]><a/>`,
+  ]) {
+    assert.deepEqual(errors(doc), [misplaced], doc)
+    assert.deepEqual(errors(doc, false), [], doc)
+  }
+  const name = 'Invalid processing instruction name: XML'
+  assert.deepEqual(errors('<?XML version="1.0"?><a/>'), [name])
+  assert.deepEqual(errors('<?xml-stylesheet x?><?xmlish?><a/>'), [])
+
+  // the event comes after the error, and no handler is needed
+  assert.deepEqual(read(`<a/>${xml}`).slice(-2), [
+    ['error', misplaced],
+    ['pi', 'xml', 'version="1.0"'],
+  ])
+  for (const doc of [`<a>${xml}</a>`, '<a><?XML?></a>']) {
+    assert.throws(
+      () => sax.parser(true).write(doc).close(),
+      /^(XML declaration not|Invalid processing)/
+    )
+    sax.parser(false).write(doc).close()
+  }
+  // with bytes, the decoder removes the byte order mark
+  const bytes = new TextEncoder().encode(`\ufeff${xml}<a/>`)
+  sax.parser(true).write(bytes).close()
+})
+
+test('a close tag with nothing to close is not text', () => {
+  assert.deepEqual(read('<a>x</b>y</a>'), [
+    ['open', 'a', {}],
+    ['text', 'x'],
+    ['error', 'Unexpected close tag'],
+    ['error', 'Unmatched closing tag: b'],
+    ['text', 'y'],
+    ['close', 'a'],
+  ])
+  assert.deepEqual(read('<a>x</b>y</a>', false), [
+    ['open', 'A', {}],
+    ['text', 'x</b>y'],
+    ['close', 'A'],
+  ])
+})
+
+test('an empty document is an error', async () => {
+  const error = ['error', 'Empty document']
+  assert.deepEqual(read(''), [error])
+  assert.deepEqual(read(' \n'), [error])
+  assert.deepEqual(read('\ufeff'), [error])
+  // https://github.com/isaacs/sax-js/issues/124
+  assert.deepEqual(read('<!--x-->'), [['comment', 'x']])
+  assert.deepEqual(read('', false), [])
+  // these have an error for another reason
+  assert.deepEqual(read('<a'), [['error', 'Unexpected end']])
+  assert.deepEqual(read('<!--'), [['error', 'Unexpected end']])
+
+  assert.throws(() => sax.parser(true).close(), /^Empty document/)
+  await assert.rejects(
+    new sax.SAXStream(true).getWriter().close(),
+    /^Empty document/
+  )
+  await assert.rejects(async () => {
+    for await (const _ of sax.events('', { strict: true })) continue
+  }, /^Empty document/)
+
+  // Closing it again is not a second document, but writing is.
+  const p = sax.parser(true)
+  p.write('<a/>').close().close()
+  assert.throws(() => p.write('').close(), /^Empty document/)
+  p.close()
+  p.write('<a/>').close()
+})
+
+test('parser.tag is the tag that an event is in', () => {
+  const xml =
+    '<!--1--><a>t<b>u<c/>v<!--2--><d x="1">w</d><![CDATA[y]]></b>z<?p?></a><!--3-->'
+  const log: string[] = []
+  const p = sax.parser(true)
+  const add = (what: string) => {
+    log.push(`${what} ${p.tag?.name} ${p.tags.map(t => t.name).join('>')}`)
+  }
+  p.onopentagstart = t => add('start ' + t.name)
+  p.onattribute = a => add('attribute ' + a.name)
+  p.onopentag = t => add('open ' + t.name)
+  p.onclosetag = name => add('close ' + name)
+  p.ontext = p.oncdata = p.oncomment = s => add(s)
+  p.onprocessinginstruction = pi => add(pi.name)
+  p.write(xml)
+  assert.equal(p.tag, null)
+  p.close()
+  assert.deepEqual(log, [
+    '1 undefined ',
+    'start a a ',
+    'open a a a',
+    't a a',
+    'start b b a',
+    'open b b a>b',
+    'u b a>b',
+    'start c c a>b',
+    'open c c a>b>c',
+    'close c c a>b',
+    'v b a>b',
+    '2 b a>b',
+    'start d d a>b',
+    'attribute x d a>b',
+    'open d d a>b>d',
+    'w d a>b>d',
+    'close d d a>b',
+    'y b a>b',
+    'close b b a',
+    'z a a',
+    'p a a',
+    'close a a ',
+    '3 undefined ',
+  ])
+})
+
+test('an attribute with no value, at the end of a tag', () => {
+  for (const end of ['/>', ' />']) {
+    const value = end === '/>' ? 'clear' : ''
+    assert.deepEqual(read(`<a><br clear${end}x</a>`, false), [
+      ['open', 'A', {}],
+      ['open', 'BR', { CLEAR: value }],
+      ['close', 'BR'],
+      ['text', 'x'],
+      ['close', 'A'],
+    ])
+    assert.deepEqual(read(`<br clear${end}`), [
+      ['error', 'Attribute without value'],
+      ['open', 'br', { clear: value }],
+      ['close', 'br'],
+    ])
+  }
+  // the first one wins, with or without a value
+  const opt = { lowercase: true }
+  assert.deepEqual(read('<a B="1" b c>', false, opt)[0][2], {
+    b: '1',
+    c: 'c',
+  })
+  assert.deepEqual(
+    Object.keys(read('<a B c >', false, { xmlns: true, ...opt })[0][2]),
+    ['b', 'c']
+  )
+})

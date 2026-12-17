@@ -78,7 +78,6 @@ test('the parser gives events for a string', { timeout }, async () => {
       1,
       8,
     ],
-    ['text', '</f>'],
     ['close', 'a'],
   ])
 })

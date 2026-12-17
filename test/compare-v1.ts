@@ -199,6 +199,14 @@ const repeatsAttribute = (log: string[]) => {
   })
 }
 
+const setEntities = (parser: any) => {
+  parser.ENTITIES.e1 = 'one'
+  parser.ENTITIES.e2 = '&e1;&e1;'
+  parser.ENTITIES.e3 = '<b c="&e1;">&e2;</b>'
+  parser.ENTITIES.e4 = '&e4;x'
+  parser.ENTITIES['#e5'] = 'five'
+}
+
 const run = (
   parser: any,
   chunks: string[],
@@ -210,8 +218,22 @@ const run = (
   // of an error at the end.
   let stopped = false
   let unqualified = false
+  let noValue = false
   const add = (type: string, data: any) => {
-    if (type === 'attribute' && !('prefix' in data)) unqualified = true
+    if (type === 'attribute') {
+      if (!('prefix' in data)) unqualified = true
+      if (parser.state === v1.STATE.ATTRIB_NAME_SAW_WHITE) noValue = true
+    }
+    // For other events, 1.8 has the next tag, or the last one.
+    const isTag = /^(opentag|opentagstart|attribute|closetag)$/.test(type)
+    if (
+      parser instanceof sax.SAXParser &&
+      !isTag &&
+      // at the end, it can be a tag that is not complete
+      !/^(error|throw|end|opennamespace|closenamespace)$/.test(type)
+    ) {
+      assert.equal(parser.tag, parser.tags.at(-1) ?? null)
+    }
     const entry = JSON.stringify([
       type,
       plain(data),
@@ -219,8 +241,9 @@ const run = (
       // 1.8 does not reset it, and it is undefined before the first tag
       type === 'ready' ? 0 : (parser.startTagPosition ?? 0),
       [parser.sawRoot, parser.closedRoot, parser.closed],
-      parser.tags.map((t: any) => t.name).join('>'),
-      parser.tag?.name,
+      // 1.8 removes a tag before the last text in it
+      type === 'text' || parser.tags.map((t: any) => t.name).join('>'),
+      !isTag || parser.tag?.name,
     ])
     log.push(stopped ? entry.replace(/Char: .(?=")/u, 'Char: ') : entry)
   }
@@ -230,11 +253,19 @@ const run = (
       if (type === 'error' && resume) parser.resume()
     }
   }
-  parser.ENTITIES.e1 = 'one'
-  parser.ENTITIES.e2 = '&e1;&e1;'
-  parser.ENTITIES.e3 = '<b c="&e1;">&e2;</b>'
-  parser.ENTITIES.e4 = '&e4;x'
-  parser.ENTITIES['#e5'] = 'five'
+  if (parser instanceof v1.SAXParser) {
+    // 1.8 keeps each character here, so this can see its state.
+    let last = ''
+    Object.defineProperty(parser, 'c', {
+      get: () => last,
+      set: c => {
+        last = c
+        if (c === '/' && parser.state === v1.STATE.ATTRIB_NAME)
+          noValue = true
+      },
+    })
+  }
+  setEntities(parser)
   for (const chunk of [...chunks, null]) {
     try {
       parser.write(chunk)
@@ -244,7 +275,7 @@ const run = (
       parser.resume()
     }
   }
-  return { log, unqualified }
+  return { log, unqualified, noValue }
 }
 
 test(
@@ -268,12 +299,11 @@ test(
       const max = v1.MAX_BUFFER_LENGTH
       if (small) v1.MAX_BUFFER_LENGTH = opt.maxBufferLength = 12
       // all the events, to find the known differences
-      const { log: all, unqualified } = run(
-        v1.parser(strict, { ...opt }),
-        chunks,
-        resume,
-        v1.EVENTS
-      )
+      const {
+        log: all,
+        unqualified,
+        noValue,
+      } = run(v1.parser(strict, { ...opt }), chunks, resume, v1.EVENTS)
       v1.MAX_BUFFER_LENGTH = max
 
       // Known differences. In 1.8:
@@ -289,6 +319,9 @@ test(
       // - a prefix such as "constructor" or "__proto__" is bound to an
       //   inherited value
       if (unqualified && opt.xmlns) continue
+      // - an attribute with no value keeps its case, and a / after it does
+      //   not close the tag
+      if (noValue) continue
       if (all.some(e => /\["uri",(null|\[)/.test(e))) continue
       const types = [...events, 'throw']
       let expect = all.filter(e =>
@@ -311,8 +344,10 @@ test(
         const isNoName = (e: string) =>
           e.startsWith('["processinginstruction",[["name",""]')
         if (all.some(isRoot2) || repeatsAttribute(all)) continue
+        // 1.8 makes the tag text
+        if (all.some(e => e.includes('Unmatched closing tag'))) continue
         const isNew = (e: string) =>
-          /^\["(error|throw)","(Duplicate attribute|More than one root|Processing instruction without)/.test(
+          /^\["(error|throw)","(Duplicate attribute|More than one root|Processing instruction without|Invalid processing|XML declaration not|Invalid XML|Empty document)/.test(
             e
           )
         if (!resume && actual.some(isNew)) continue

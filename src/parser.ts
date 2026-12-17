@@ -112,6 +112,10 @@ const isBody = (c: number) =>
   c < 128 ? (ascii[c]! & NAME_BODY) !== 0 : isWideBody(c)
 const isSpace = (c: number) => c < 128 && (ascii[c]! & SPACE) !== 0
 
+// http://www.w3.org/TR/REC-xml/#NT-XMLDecl
+const xmlDeclaration =
+  /^version\s*=\s*(['"])1\.[0-9]+\1(\s+encoding\s*=\s*(['"])[A-Za-z][A-Za-z0-9._-]*\3)?(\s+standalone\s*=\s*(['"])(yes|no)\5)?\s*$/
+
 const saxError = (message: string, cause?: SAXErrorCause): SAXError =>
   new Error(message, cause && { cause }) as SAXError
 
@@ -281,7 +285,10 @@ export class SAXParser<X extends boolean = false> {
 
   /** The last error. While it is set, `write()` throws it. */
   error: SAXError | null = null
-  /** The tag that was opened or closed last. Null after it opens. */
+  /**
+   * The current tag. For the events of a tag, it is that tag. For others,
+   * such as text, it is the tag that they are in, or null outside the root.
+   */
   tag: TagFor<X> | null = null
   /** The tags that are open now. */
   tags: TagFor<X>[] = []
@@ -326,6 +333,10 @@ export class SAXParser<X extends boolean = false> {
   // the last chunk ended with \r, so a \n at the start of the next is part
   // of the same line end
   #sawCR = false
+  // the position where the document starts, after a byte order mark
+  #start = 0
+  // a document ended, and the next one did not start
+  #isIdle = false
   // Lines are only counted at the end of a chunk, or if someone asks.
   // #counted is the index in #raw up to which they are counted.
   #counted = 0
@@ -518,6 +529,7 @@ export class SAXParser<X extends boolean = false> {
       return this
     }
     if (chunk === null) return this.#end()
+    this.#isIdle = false
     if (typeof chunk !== 'string') {
       chunk =
         chunk instanceof Uint8Array ?
@@ -637,6 +649,13 @@ export class SAXParser<X extends boolean = false> {
       failure ??= this.error
     }
     if (
+      !this.#isIdle &&
+      (this.#state === BEGIN || this.#state === BEGIN_WHITESPACE)
+    ) {
+      this.#strictFail('Empty document')
+      failure ??= this.error
+    }
+    if (
       this.#state !== BEGIN &&
       this.#state !== BEGIN_WHITESPACE &&
       this.#state !== TEXT
@@ -665,6 +684,8 @@ export class SAXParser<X extends boolean = false> {
     this.#i = this.#base = this.#counted = this.#removed = 0
     this.#nextCRLF = Infinity
     this.#sawCR = false
+    this.#start = 0
+    this.#isIdle = true
     this.#line = this.#lineStart = this.#lateSize = 0
     this.#late = []
     this.#received = 0
@@ -757,6 +778,8 @@ export class SAXParser<X extends boolean = false> {
   }
 
   #startTag() {
+    // while the parent is still the current tag
+    this.#flushText()
     const name = this.#fixCase(this.#tagName)
     let tag
     if (this.#xmlns) {
@@ -769,7 +792,6 @@ export class SAXParser<X extends boolean = false> {
       tag = { name, attributes: {}, isSelfClosing: false }
     }
     this.tag = tag as unknown as TagFor<X>
-    this.#flushText()
     this.onopentagstart?.(this.tag)
   }
 
@@ -890,20 +912,20 @@ export class SAXParser<X extends boolean = false> {
     }
     this.#state =
       !this.noscript && tag.name.toLowerCase() === 'script' ? SCRIPT : TEXT
-    this.tag = null
     this.#tagName = ''
   }
 
   /** Close the tag that was opened last. */
   #closeLast() {
-    const tag = (this.tag = this.tags.pop()!)
+    this.#flushText()
+    const tag = this.tags.pop()
     if (tag === undefined) return
+    this.tag = tag
     if (!this.strict) this.#rawNames.pop()
     if (this.#countedTags > this.tags.length) {
       this.#countedTags = this.tags.length
       this.#tagCounts.set(tag.name, this.#tagCounts.get(tag.name)! - 1)
     }
-    this.#flushText()
     this.onclosetag?.(tag.name)
     if (this.#xmlns) {
       const { ns } = tag as QualifiedTag
@@ -914,7 +936,13 @@ export class SAXParser<X extends boolean = false> {
         }
       }
     }
-    if (this.tags.length === 0) this.closedRoot = true
+    const { length } = this.tags
+    if (length === 0) {
+      this.tag = null
+      this.closedRoot = true
+    } else {
+      this.tag = this.tags[length - 1]!
+    }
   }
 
   /** If a tag with this name is open. The time does not grow with depth. */
@@ -946,10 +974,10 @@ export class SAXParser<X extends boolean = false> {
     const name = this.#fixCase(raw)
     const { tags } = this
     if (!this.#isOpen(name)) {
-      // Nothing to close, so it is text.
+      // Nothing to close, so it is text in loose mode.
       if (tags.length > 0) this.#strictFail('Unexpected close tag')
       this.#strictFail('Unmatched closing tag: ' + raw)
-      this.#text += '</' + raw + '>'
+      if (!this.strict) this.#text += '</' + raw + '>'
       return
     }
     // Close the tags inside it too.
@@ -1014,8 +1042,18 @@ export class SAXParser<X extends boolean = false> {
     else this.#attribValue += s
   }
 
-  #checkEncoding(body: string) {
-    if (!this.strict || !this.encoding) return
+  /** A processing instruction with the name xml, in strict mode. */
+  #checkDeclaration(name: string, body: string) {
+    if (name !== 'xml') {
+      this.#error('Invalid processing instruction name: ' + name)
+      return
+    }
+    if (this.startTagPosition !== this.#start + 1) {
+      this.#error('XML declaration not at the start of the document')
+    } else if (!xmlDeclaration.test(body)) {
+      this.#error('Invalid XML declaration')
+    }
+    if (!this.encoding) return
     const declared = /(?:^|\s)encoding\s*=\s*(['"])([^'"]+)\1/i.exec(
       body
     )?.[2]
@@ -1051,7 +1089,10 @@ export class SAXParser<X extends boolean = false> {
       switch (this.#state) {
         case BEGIN:
           this.#state = BEGIN_WHITESPACE
-          if (buf.charCodeAt(i) === BOM) i++
+          if (buf.charCodeAt(i) === BOM) {
+            i++
+            this.#start = 1
+          }
           break
 
         case BEGIN_WHITESPACE:
@@ -1204,6 +1245,11 @@ export class SAXParser<X extends boolean = false> {
               this.#attribValue = this.#attribName
               this.#attrib()
               this.#openTag(false)
+            } else if (c === SLASH) {
+              this.#strictFail('Attribute without value')
+              this.#attribValue = this.#attribName
+              this.#attrib()
+              this.#state = OPEN_TAG_SLASH
             } else if (isSpace(c)) {
               this.#state = ATTRIB_NAME_SAW_WHITE
             } else {
@@ -1614,7 +1660,7 @@ export class SAXParser<X extends boolean = false> {
    */
   #attribWithoutValue(c: number) {
     this.#strictFail('Attribute without value')
-    const name = this.#attribName
+    const name = this.#fixCase(this.#attribName)
     const attributes = this.tag!.attributes as Record<string, unknown>
     const isDuplicate = Object.hasOwn(attributes, name)
     if (isDuplicate) this.#strictFail('Duplicate attribute: ' + name)
@@ -1631,8 +1677,7 @@ export class SAXParser<X extends boolean = false> {
         setOwn(attributes, name, attribute)
         this.#attribs.push(attribute)
       }
-    } else if (!isDuplicate || !this.strict) {
-      // In loose mode, the last one wins if it has no value.
+    } else if (!isDuplicate) {
       setOwn(attributes, name, '')
       this.#flushText()
       this.onattribute?.({ name, value: '' } as Parameters<
@@ -1642,6 +1687,10 @@ export class SAXParser<X extends boolean = false> {
     this.#attribName = this.#attribValue = ''
     if (c === GT) {
       this.#openTag(false)
+      return false
+    }
+    if (c === SLASH) {
+      this.#state = OPEN_TAG_SLASH
       return false
     }
     if (isStart(c)) {
@@ -1676,7 +1725,8 @@ export class SAXParser<X extends boolean = false> {
       !this.onprocessinginstruction &&
       first !== QUESTION &&
       !isSpace(first) &&
-      !buf.startsWith('xml', i)
+      // not if it can be an XML declaration
+      (first | 32) !== 120
     ) {
       this.#i = end + 2
       this.#flushText()
@@ -1700,7 +1750,9 @@ export class SAXParser<X extends boolean = false> {
   #endProcInst(name: string, body: string) {
     this.#procInstName = this.#procInstBody = ''
     this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
-    if (name === 'xml') this.#checkEncoding(body)
+    if (this.strict && name.toLowerCase() === 'xml') {
+      this.#checkDeclaration(name, body)
+    }
     if (name === '' && this.strict) {
       this.#error('Processing instruction without a name')
       return
