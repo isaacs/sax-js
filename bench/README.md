@@ -19,21 +19,21 @@ MB/s, more is better. Node 26.5.0 on macOS, strings in chunks of 64 KB, strict m
 
 |                      | feed | svg | article | soap | entities | cjk   | mixed | mean |
 | -------------------- | ---- | --- | ------- | ---- | -------- | ----- | ----- | ---- |
-| sax v2               | 237  | 289 | 3534    | 288  | 133      | 637   | 884   | 323  |
-| sax v2, no position  | 256  | 299 | 3922    | 290  | 135      | 642   | 951   | 334  |
-| sax 1.8              | 39   | 43  | 140     | 37   | 36       | 83    | 83    | 52   |
-| sax 1.8, no position | 41   | 48  | 194     | 41   | 40       | 93    | 98    | 58   |
-| saxes                | 126  | 119 | 310     | 122  | 94       | 264   | 242   | 151  |
-| saxes, no position   | 129  | 117 | 309     | 122  | 92       | 266   | 245   | 151  |
-| easysax              | 239  | 297 | 1433    | 288  | 79       | error | 1097  | -    |
+| sax v2               | 236  | 277 | 3450    | 289  | 134      | 564   | 891   | 319  |
+| sax v2, no position  | 258  | 286 | 3756    | 290  | 137      | 585   | 937   | 331  |
+| sax 1.8              | 40   | 45  | 146     | 39   | 37       | 86    | 87    | 54   |
+| sax 1.8, no position | 43   | 50  | 199     | 43   | 41       | 95    | 100   | 60   |
+| saxes                | 129  | 116 | 311     | 121  | 92       | 270   | 246   | 151  |
+| saxes, no position   | 127  | 119 | 311     | 120  | 93       | 264   | 247   | 151  |
+| easysax              | 239  | 298 | 1437    | 290  | 79       | error | 1082  | -    |
 
-easysax does not track the position, and does not check that close tags match, unless `strict` is set. It does not accept tag names that are not ASCII, so it fails on `cjk`.
+easysax does not track the position, and does not check that close tags match, unless `strict` is set. It also does not normalize line ends, or white space in attributes, as XML requires. That costs sax 3% to 10% on most of these documents. It does not accept tag names that are not ASCII, so it fails on `cjk`.
 
 ### The cost of `position`
 
 By default, sax counts lines, so that errors can say where they are. With `position: false` it does not. The gain depends on the document:
 
-- `article`, `feed` and `mixed`: 2% to 11%. They have many line breaks, or little markup for their size.
+- `article`, `feed` and `mixed`: 2% to 9%. They have many line breaks, or little markup for their size.
 - `svg`, `soap`, `entities` and `cjk`: less than 5%, often nothing.
 
 sax only counts lines when it needs them, or after each 1 MB of input. These documents are 2 MB to 5 MB. A longer one can gain a little more.
