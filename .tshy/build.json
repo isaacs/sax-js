@@ -1,7 +1,6 @@
 {
   "extends": "../tsconfig.build.json",
   "compilerOptions": {
-    "inlineSources": false,
     "rootDir": "../src",
     "module": "nodenext",
     "moduleResolution": "nodenext"

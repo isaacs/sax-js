@@ -17,7 +17,7 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "inlineSources": true,
+    "inlineSources": false,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
