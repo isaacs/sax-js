@@ -180,7 +180,8 @@ const plainSpace = (entry: string) =>
       entry
     )
   ) ?
-    entry.replace(/\\r\\n|\\[rnt]/g, ' ')
+    // not if the \n is the one before the place of an error
+    entry.replace(/\\r\\n(?!Line: )|\\[rnt]/g, ' ')
   : entry.replace(/\\r\\n|\\r/g, '\\n')
 
 // If a tag has two events for one attribute. 1.8 does that if the second has
