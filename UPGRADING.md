@@ -70,6 +70,8 @@ Loose mode has none of these changes.
 
 - `parser.tag` is now the tag that an event is in. Before, in `ontext` it could be the next tag, and after `onopentag` it was `null`. The tag is also still in `parser.tags` for the last text in it.
 - In loose mode, `<br clear />` closes the tag, and the name of the attribute has the same case as others. If an attribute is in a tag two times, then the first one wins, also if the second has no value.
+- In loose mode, `</SCRIPT>` in any case ends a script. Before, only `</script>` did, and all that came after `</SCRIPT>` was lost.
+- Bytes are decoded with the encoding that the XML declaration names, such as ISO-8859-1. Before, they were always read as UTF-8 or UTF-16.
 - A `<!DOCTYPE>` no longer turns off the buffer limit.
 - With `xmlns`, an attribute with no value (`<a b c="d">`) has the same fields as others. Before, it was a string in `tag.attributes`.
 - With `xmlns`, names such as `constructor` are not namespace prefixes, unless the document declares them.

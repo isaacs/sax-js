@@ -1041,7 +1041,7 @@ export class SAXParser<X extends boolean = false> {
     const raw = this.#tagName
     this.#tagName = ''
     if (this.#script !== '') {
-      if (raw !== 'script') {
+      if (raw.toLowerCase() !== 'script') {
         this.#script += '</' + raw + '>'
         this.#state = SCRIPT
         return
