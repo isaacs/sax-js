@@ -28,6 +28,12 @@ export interface SAXOptions {
    * `parser.tokenStart`. It does nothing with `position: false`.
    */
   locations?: boolean
+  /**
+   * The input can have more than one document, one after another. After a
+   * root tag closes, the next root tag, doctype or XML declaration starts
+   * a new document. They must all have the same encoding.
+   */
+  multipleDocuments?: boolean
   /** Only read the five XML entities, and not the HTML entities. */
   strictEntities?: boolean
   /** In loose mode, read `<script>` the same as other tags. */

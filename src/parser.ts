@@ -328,9 +328,12 @@ export class SAXParser<X extends boolean = false> {
   ENTITIES!: Record<string, string>
   /** True in the `end` event. */
   closed = false
-  /** True after the first tag opens. */
+  /** True after the root tag opens. */
   sawRoot = false
-  /** True after the first tag closes. */
+  /**
+   * True after the root tag closes. With `multipleDocuments`, it is false
+   * again when the next document starts.
+   */
   closedRoot = false
   /** The position after the `<` of the last token that has one. */
   startTagPosition = 0
@@ -371,7 +374,8 @@ export class SAXParser<X extends boolean = false> {
   // the last chunk ended with \r, so a \n at the start of the next is part
   // of the same line end
   #sawCR = false
-  // the position where the document starts, after a byte order mark
+  // the position where the document starts, after a byte order mark, or
+  // of the XML declaration if it is not the first document
   #start = 0
   // a document ended, and the next one did not start
   #isIdle = false
@@ -851,6 +855,16 @@ export class SAXParser<X extends boolean = false> {
     return !this.strict && this.opt.keepCase ? toLower(name) : name
   }
 
+  /** With `multipleDocuments`, start a new one if the last one ended. */
+  #nextDocument() {
+    if (!this.opt.multipleDocuments || !this.closedRoot) return
+    this.#flushText()
+    this.sawRoot = this.closedRoot = this.#sawDoctype = false
+    this.#start = this.startTagPosition - 1
+    // an entity can not set back its own limit
+    if (this.#entityDepth === 0) this.entityCount = 0
+  }
+
   #startTag() {
     // while the parent is still the current tag
     this.#flushText()
@@ -1256,7 +1270,8 @@ export class SAXParser<X extends boolean = false> {
           }
           if (this.closedRoot && this.tags.length === 0) {
             this.#i = i + 1
-            this.#strictFail('More than one root tag')
+            if (this.opt.multipleDocuments) this.#nextDocument()
+            else this.#strictFail('More than one root tag')
           }
           this.#tagName = ''
           this.#state = OPEN_TAG
@@ -1639,12 +1654,14 @@ export class SAXParser<X extends boolean = false> {
   #outsideText(buf: string, i: number) {
     const len = buf.length
     const start = i
+    const isNext = this.closedRoot && this.opt.multipleDocuments
     // In loose mode, all that is after the root is text.
-    const isAllText = this.closedRoot && !this.strict
+    const isAllText = this.closedRoot && !this.strict && !isNext
     let c = 0
     while (i < len) {
       c = buf.charCodeAt(i)
       if (c === AMP || (c === LT && !isAllText)) break
+      if (c === BOM && isNext) break
       if (this.strict && !isSpace(c)) break
       i++
     }
@@ -1656,6 +1673,8 @@ export class SAXParser<X extends boolean = false> {
       this.#startToken(i)
       return i
     }
+    // the next document can have its own byte order mark
+    if (c === BOM && isNext) return i
     this.#strictFail('Text data outside of root node.')
     if (c === AMP) this.#state = TEXT_ENTITY
     else this.#text += buf.charAt(i - 1)
@@ -1857,8 +1876,9 @@ export class SAXParser<X extends boolean = false> {
   #endProcInst(name: string, body: string) {
     this.#procInstName = this.#procInstBody = ''
     this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
-    if (this.strict && name.toLowerCase() === 'xml') {
-      this.#checkDeclaration(name, body)
+    if (name.toLowerCase() === 'xml') {
+      this.#nextDocument()
+      if (this.strict) this.#checkDeclaration(name, body)
     }
     if (name === '' && this.strict) {
       this.#error('Processing instruction without a name')
@@ -2030,6 +2050,7 @@ export class SAXParser<X extends boolean = false> {
     } else if (decl.length === 7 && decl.toUpperCase() === '[CDATA[') {
       this.#startCDATA()
     } else if (decl.length === 7 && decl.toUpperCase() === 'DOCTYPE') {
+      this.#nextDocument()
       if (this.#sawDoctype || this.sawRoot) {
         this.#strictFail('Inappropriately located doctype declaration')
       }

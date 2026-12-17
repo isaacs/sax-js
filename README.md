@@ -166,6 +166,9 @@ Settings supported:
 - `locations` - Boolean. If true, then tags and attributes tell where they
   start. See [Locations](#locations). It does nothing with `position: false`. Parsing a
   document with many tags is about 25% slower with it.
+- `multipleDocuments` - Boolean. If true, then the input can have more than
+  one document, one after another. See [Multiple
+  documents](#multiple-documents).
 - `strictEntities` - Boolean. If true, only parse [predefined XML
   entities](http://www.w3.org/TR/REC-xml/#sec-predefined-ent)
   (`&amp;`, `&apos;`, `&gt;`, `&lt;`, and `&quot;`).
@@ -341,6 +344,25 @@ p.write('<root\n  foo="one"/>').close() // foo is at 2:3
 
 Without the `xmlns` option, `tag.attributes` has only strings. Then the
 locations of attributes are only in the `attribute` event.
+
+## Multiple documents
+
+With the `multipleDocuments` option, a stream can have many documents, one
+after another. After a root tag closes, the next root tag, `<!DOCTYPE>` or
+`<?xml ?>` starts a new document. In strict mode, the rules apply to each
+document.
+
+```js
+const p = parser(true, { multipleDocuments: true })
+p.onclosetag = () => {
+  if (p.tags.length === 0) console.log('a document ended')
+}
+p.write('<?xml version="1.0"?><a/>\n<?xml version="1.0"?><b/>').close()
+```
+
+The `end` event comes one time, after `close()`. The position and
+`parser.ENTITIES` continue through all the documents. If the input is bytes,
+then all the documents must have the same encoding.
 
 ## Reporting Problems
 
