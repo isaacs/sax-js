@@ -219,8 +219,8 @@ const run = (
   let stopped = false
   let unqualified = false
   let noValue = false
-  // if a script has a </SCRIPT> that is not lowercase
-  let upperScript = false
+  // if a script has a </SCRIPT> or </script >
+  let otherScript = false
   const add = (type: string, data: any) => {
     if (type === 'attribute') {
       if (!('prefix' in data)) unqualified = true
@@ -265,13 +265,12 @@ const run = (
         if (c === '/' && parser.state === v1.STATE.ATTRIB_NAME)
           noValue = true
         if (
-          c === '>' &&
           parser.state === v1.STATE.CLOSE_TAG &&
           parser.script &&
-          parser.tagName !== 'script' &&
-          parser.tagName.toLowerCase() === 'script'
+          parser.tagName.toLowerCase() === 'script' &&
+          (c === '>' ? parser.tagName !== 'script' : /\s/.test(c))
         )
-          upperScript = true
+          otherScript = true
       },
     })
   }
@@ -285,7 +284,7 @@ const run = (
       parser.resume()
     }
   }
-  return { log, unqualified, noValue, upperScript }
+  return { log, unqualified, noValue, otherScript }
 }
 
 test(
@@ -313,7 +312,7 @@ test(
         log: all,
         unqualified,
         noValue,
-        upperScript,
+        otherScript,
       } = run(v1.parser(strict, { ...opt }), chunks, resume, v1.EVENTS)
       v1.MAX_BUFFER_LENGTH = max
 
@@ -333,8 +332,8 @@ test(
       // - an attribute with no value keeps its case, and a / after it does
       //   not close the tag
       if (noValue) continue
-      // - only </script> in lowercase ends a script
-      if (upperScript) continue
+      // - only </script> in lowercase, with no white space, ends a script
+      if (otherScript) continue
       if (all.some(e => /\["uri",(null|\[)/.test(e))) continue
       const types = [...events, 'throw']
       let expect = all.filter(e =>

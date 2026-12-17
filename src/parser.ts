@@ -1726,7 +1726,10 @@ export class SAXParser<X extends boolean = false> {
     this.#i = ++i
     if (c === GT) {
       this.#closeTag()
-    } else if (this.#script !== '') {
+    } else if (
+      this.#script !== '' &&
+      !(isSpace(c) && this.#tagName.toLowerCase() === 'script')
+    ) {
       this.#script += '</' + this.#tagName + buf.charAt(i - 1)
       this.#tagName = ''
       this.#state = SCRIPT
