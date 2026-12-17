@@ -42,6 +42,25 @@ parser.close()
 - Types are included. Remove `@types/sax`.
 - The file `lib/sax.js` is gone. Load `sax`. To use it in a page with no build tool, load it as a module.
 
+- An error has its place in `error.cause`, as `{ position, line, column, char }`. The message is the same as before.
+
+## Strict mode is more strict
+
+These are now errors. If you call `resume()` in your `onerror` handler, then the parser continues as described here.
+
+- More than one root tag (`<a/><b/>`). The other events are the same as before.
+- An attribute that is in a tag two times (`<a b="1" b="2"/>`). The first one wins, as before.
+- A processing instruction with no name (`<??>`). It gives no event.
+
+White space is now as the XML specification says:
+
+- Each `\r\n`, and each `\r`, becomes `\n`. This is so in text, CDATA, comments, and all other data.
+- In an attribute value, each tab and line end becomes a space.
+- Character references such as `&#13;` and `&#9;` still give that character.
+- `position`, `line` and `column` still count the characters of the input.
+
+Loose mode has none of these changes.
+
 ## Bugs fixed that can change what you get
 
 - A `<!DOCTYPE>` no longer turns off the buffer limit.

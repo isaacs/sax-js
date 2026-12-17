@@ -4,6 +4,7 @@ import type {
   Attribute,
   Namespace,
   ProcessingInstruction,
+  SAXError,
   QualifiedAttribute,
   QualifiedTag,
   Tag,
@@ -28,7 +29,7 @@ test('handlers have the types of a plain parser', () => {
     assert.type<typeof pi, ProcessingInstruction>()
   }
   parser.onerror = er => {
-    assert.type<typeof er, Error>()
+    assert.type<typeof er, SAXError>()
   }
   parser.write('<a b="c">d</a>').close()
   assert.equal(calls, 1)

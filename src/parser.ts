@@ -2,6 +2,8 @@ import { ENTITIES, XML_ENTITIES } from './entities.ts'
 import type {
   QualifiedAttribute,
   QualifiedTag,
+  SAXError,
+  SAXErrorCause,
   SAXHandlers,
   SAXOptions,
   Tag,
@@ -60,6 +62,8 @@ const DQUOTE = 34 // "
 const HASH = 35 // #
 const AMP = 38 // &
 const SQUOTE = 39 // '
+const LF = 10
+const CR = 13
 const DASH = 45 // -
 const SLASH = 47 // /
 const SEMI = 59 // ;
@@ -107,6 +111,9 @@ const isStart = (c: number) =>
 const isBody = (c: number) =>
   c < 128 ? (ascii[c]! & NAME_BODY) !== 0 : isWideBody(c)
 const isSpace = (c: number) => c < 128 && (ascii[c]! & SPACE) !== 0
+
+const saxError = (message: string, cause?: SAXErrorCause): SAXError =>
+  new Error(message, cause && { cause }) as SAXError
 
 /** The index of `s` at or after `i`, or the length if it is not there. */
 const find = (buf: string, s: string, i: number) => {
@@ -273,7 +280,7 @@ export class SAXParser<X extends boolean = false> {
   readonly noscript: boolean
 
   /** The last error. While it is set, `write()` throws it. */
-  error: Error | null = null
+  error: SAXError | null = null
   /** The tag that was opened or closed last. Null after it opens. */
   tag: TagFor<X> | null = null
   /** The tags that are open now. */
@@ -309,8 +316,18 @@ export class SAXParser<X extends boolean = false> {
   #buf = ''
   #i = 0
   #base = 0
+  // In strict mode, #buf has \n for each \r\n and \r of the input, but the
+  // position, line and column are those of the input. #raw is the chunk as
+  // it was. #removed is how many characters before #i are not in #buf, and
+  // #nextCRLF is the index in #buf of the next \n that was \r\n.
+  #raw = ''
+  #removed = 0
+  #nextCRLF = Infinity
+  // the last chunk ended with \r, so a \n at the start of the next is part
+  // of the same line end
+  #sawCR = false
   // Lines are only counted at the end of a chunk, or if someone asks.
-  // #counted is the index in the chunk up to which they are counted.
+  // #counted is the index in #raw up to which they are counted.
   #counted = 0
   #line = 0
   #lineStart = 0
@@ -388,19 +405,60 @@ export class SAXParser<X extends boolean = false> {
 
   /** How many characters were read. */
   get position() {
-    return this.#trackPosition ? this.#base + this.#i : 0
+    return this.#trackPosition ? this.#base + this.#rawIndex(this.#i) : 0
   }
 
   /** The line of the last character that was read. The first is 0. */
   get line() {
-    this.#countLines(this.#i)
+    this.#countLines(this.#rawIndex(this.#i))
     return this.#line
   }
 
   /** How many characters were read in this line. */
   get column() {
-    this.#countLines(this.#i)
-    return this.#trackPosition ? this.#base + this.#i - this.#lineStart : 0
+    const i = this.#rawIndex(this.#i)
+    this.#countLines(i)
+    return this.#trackPosition ? this.#base + i - this.#lineStart : 0
+  }
+
+  /**
+   * The index in #raw for an index in #buf. Right after a line end that was
+   * \r\n, it is the index between the two. Call it with rising indexes.
+   */
+  #rawIndex(i: number) {
+    while (this.#nextCRLF < i - 1) {
+      const next = this.#raw.indexOf(
+        '\r\n',
+        this.#nextCRLF + this.#removed + 2
+      )
+      this.#removed++
+      this.#nextCRLF = next === -1 ? Infinity : next - this.#removed
+    }
+    return i + this.#removed
+  }
+
+  /** Set the chunk to read, with \n for each line end in strict mode. */
+  #setChunk(chunk: string, isInner: boolean) {
+    this.#raw = chunk
+    this.#removed = 0
+    this.#nextCRLF = Infinity
+    this.#i = this.#counted = 0
+    if (this.strict && chunk !== '') {
+      const isSecondHalf =
+        !isInner && this.#sawCR && chunk.charCodeAt(0) === LF
+      if (chunk.includes('\r')) {
+        const next = chunk.indexOf('\r\n')
+        if (next !== -1) this.#nextCRLF = next
+        chunk = chunk.replace(/\r\n?/g, '\n')
+      }
+      if (isSecondHalf) {
+        this.#removed = 1
+        this.#nextCRLF--
+        chunk = chunk.slice(1)
+      }
+    }
+    this.#buf = chunk
+    return chunk
   }
 
   #countLines(end: number) {
@@ -417,7 +475,7 @@ export class SAXParser<X extends boolean = false> {
       this.#lateSize = 0
     }
     if (end > this.#counted) {
-      this.#countIn(this.#buf, this.#counted, end, this.#base)
+      this.#countIn(this.#raw, this.#counted, end, this.#base)
       this.#counted = end
     }
   }
@@ -471,28 +529,38 @@ export class SAXParser<X extends boolean = false> {
     // the inner chunk is read as if it were in that place in the outer one.
     const outer = this.#buf
     const outerIndex = this.#i
-    if (outer !== '') {
-      this.#countLines(outerIndex)
-      this.#base += outerIndex
+    const outerRaw = this.#raw
+    const outerRawIndex = this.#rawIndex(outerIndex)
+    const outerRemoved = this.#removed
+    const outerNextCRLF = this.#nextCRLF
+    const isInner = outer !== ''
+    if (isInner) {
+      this.#countLines(outerRawIndex)
+      this.#base += outerRawIndex
     }
-    this.#buf = chunk as string
-    this.#i = this.#counted = 0
+    const buf = this.#setChunk(chunk as string, isInner)
     try {
-      this.#parse(chunk as string)
+      this.#parse(buf)
     } finally {
-      if (
-        outer !== '' ||
-        this.#i < (chunk as string).length ||
-        !this.#countLater(chunk as string)
-      ) {
-        this.#countLines(this.#i)
+      const isDone = this.#i === buf.length
+      const end =
+        isDone ? (chunk as string).length : this.#rawIndex(this.#i)
+      if (!isInner && end > 0) {
+        this.#sawCR = (chunk as string).charCodeAt(end - 1) === CR
       }
-      this.#base += this.#i
+      if (isInner || !isDone || !this.#countLater(chunk as string)) {
+        this.#countLines(end)
+      }
+      this.#base += end
       this.#buf = outer
+      this.#raw = outerRaw
+      this.#removed = outerRemoved
+      this.#nextCRLF = outerNextCRLF
       this.#i = this.#counted = 0
-      if (outer !== '') {
-        this.#base -= outerIndex
-        this.#i = this.#counted = outerIndex
+      if (isInner) {
+        this.#base -= outerRawIndex
+        this.#i = outerIndex
+        this.#counted = outerRawIndex
       }
     }
 
@@ -593,8 +661,10 @@ export class SAXParser<X extends boolean = false> {
     this.startTagPosition = this.entityCount = 0
     this.#state = BEGIN
     this.#entityDepth = 0
-    this.#buf = ''
-    this.#i = this.#base = this.#counted = 0
+    this.#buf = this.#raw = ''
+    this.#i = this.#base = this.#counted = this.#removed = 0
+    this.#nextCRLF = Infinity
+    this.#sawCR = false
     this.#line = this.#lineStart = this.#lateSize = 0
     this.#late = []
     this.#received = 0
@@ -655,11 +725,16 @@ export class SAXParser<X extends boolean = false> {
 
   #error(message: string, c = this.#buf.charAt(this.#i - 1)) {
     this.#flushText()
+    let cause: SAXErrorCause | undefined
     if (this.#trackPosition) {
-      message += `\nLine: ${this.line}\nColumn: ${this.column}\nChar: ${c}`
+      const { position, line, column } = this
+      cause = { position, line, column, char: c }
+      message += `\nLine: ${line}\nColumn: ${column}\nChar: ${c}`
     }
-    const er = (this.error = new Error(message))
+    const er = saxError(message, cause)
+    this.error = er
     this.onerror?.(er)
+    return er
   }
 
   #strictFail(message: string) {
@@ -669,8 +744,8 @@ export class SAXParser<X extends boolean = false> {
   // Throw to stop this write(). Keep the error, even if the handler cleared
   // it, so that the next write() throws too.
   #fatal(message: string): never {
-    this.#error(message)
-    throw (this.error ??= new Error(message))
+    const { cause } = this.#error(message)
+    throw (this.error ??= saxError(message, cause))
   }
 
   #fixCase(name: string) {
@@ -709,6 +784,7 @@ export class SAXParser<X extends boolean = false> {
       attributes[name] !== undefined &&
       Object.hasOwn(attributes, name)
     ) {
+      this.#strictFail('Duplicate attribute: ' + name)
       return
     }
     if (this.#xmlns) {
@@ -967,6 +1043,9 @@ export class SAXParser<X extends boolean = false> {
     let lt = -1
     let amp = -1
     let quote = -1
+    let lf = -1
+    let tab = -1
+    const { strict } = this
 
     while (i < len) {
       switch (this.#state) {
@@ -980,7 +1059,7 @@ export class SAXParser<X extends boolean = false> {
           if (i === len) break
           if (buf.charCodeAt(i++) === LT) {
             this.#state = OPEN_WAKA
-            this.startTagPosition = this.#base + i
+            this.startTagPosition = this.#base + this.#rawIndex(i)
           } else {
             this.#i = i
             this.#strictFail('Non-whitespace before first tag.')
@@ -1013,7 +1092,7 @@ export class SAXParser<X extends boolean = false> {
           }
           i++
           this.#state = OPEN_WAKA
-          this.startTagPosition = this.#base + i
+          this.startTagPosition = this.#base + this.#rawIndex(i)
           if (i === len) break
         // falls through
 
@@ -1043,6 +1122,10 @@ export class SAXParser<X extends boolean = false> {
           if (!isStart(c)) {
             i = this.#openWaka(buf, i, c)
             break
+          }
+          if (this.closedRoot && this.tags.length === 0) {
+            this.#i = i + 1
+            this.#strictFail('More than one root tag')
           }
           this.#tagName = ''
           this.#state = OPEN_TAG
@@ -1153,19 +1236,26 @@ export class SAXParser<X extends boolean = false> {
             quote = find(buf, this.#quote === DQUOTE ? '"' : "'", i)
           }
           if (amp < i) amp = find(buf, '&', i)
-          if (amp < quote) {
-            if (amp > i) this.#attribValue += buf.slice(i, amp)
-            i = amp + 1
-            this.#state = ATTRIB_VALUE_ENTITY_Q
-            break
-          }
-          if (quote > i) {
-            const part = buf.slice(i, quote)
+          const end = amp < quote ? amp : quote
+          if (end > i) {
+            let part = buf.slice(i, end)
+            if (strict) {
+              // White space is a space, unless it is a character reference.
+              if (lf < i) lf = find(buf, '\n', i)
+              if (tab < i) tab = find(buf, '\t', i)
+              if (lf < end || tab < end)
+                part = part.replace(/[\t\n]/g, ' ')
+            }
             this.#attribValue =
               this.#attribValue === '' ? part : this.#attribValue + part
           }
-          i = quote
+          i = end
           if (i === len) break
+          if (amp < quote) {
+            i++
+            this.#state = ATTRIB_VALUE_ENTITY_Q
+            break
+          }
           this.#i = ++i
           this.#attrib()
           this.#state = ATTRIB_VALUE_CLOSED
@@ -1414,7 +1504,7 @@ export class SAXParser<X extends boolean = false> {
     this.#i = ++i
     if (c === LT) {
       this.#state = OPEN_WAKA
-      this.startTagPosition = this.#base + i
+      this.startTagPosition = this.#base + this.#rawIndex(i)
       return i
     }
     this.#strictFail('Text data outside of root node.')
@@ -1454,7 +1544,8 @@ export class SAXParser<X extends boolean = false> {
       return this.#startProcInst(buf, i)
     } else if (!isSpace(c)) {
       this.#strictFail('Unencoded <')
-      const spaces = this.#base + i - this.startTagPosition - 1
+      const spaces =
+        this.#base + this.#rawIndex(i) - this.startTagPosition - 1
       this.#text += '<' + ' '.repeat(spaces) + buf.charAt(i - 1)
       this.#state = TEXT
     }
@@ -1524,22 +1615,25 @@ export class SAXParser<X extends boolean = false> {
   #attribWithoutValue(c: number) {
     this.#strictFail('Attribute without value')
     const name = this.#attribName
+    const attributes = this.tag!.attributes as Record<string, unknown>
+    const isDuplicate = Object.hasOwn(attributes, name)
+    if (isDuplicate) this.#strictFail('Duplicate attribute: ' + name)
     if (this.#xmlns) {
       // openTag emits it, in the order of the attributes
-      const tag = this.tag as QualifiedTag
-      const attribute = {
-        name,
-        value: '',
-        prefix: prefixOf(name, true),
-        local: localOf(name, true),
-        uri: '',
-      }
-      if (!Object.hasOwn(tag.attributes, name)) {
-        setOwn(tag.attributes, name, attribute)
+      if (!isDuplicate) {
+        const attribute = {
+          name,
+          value: '',
+          prefix: prefixOf(name, true),
+          local: localOf(name, true),
+          uri: '',
+        }
+        setOwn(attributes, name, attribute)
         this.#attribs.push(attribute)
       }
-    } else {
-      setOwn(this.tag!.attributes as Record<string, string>, name, '')
+    } else if (!isDuplicate || !this.strict) {
+      // In loose mode, the last one wins if it has no value.
+      setOwn(attributes, name, '')
       this.#flushText()
       this.onattribute?.({ name, value: '' } as Parameters<
         NonNullable<typeof this.onattribute>
@@ -1577,9 +1671,16 @@ export class SAXParser<X extends boolean = false> {
     // Read it at once, if it is complete.
     const end = buf.indexOf('?>', i)
     if (end === -1) return i
-    if (!this.onprocessinginstruction && !buf.startsWith('xml', i)) {
+    const first = buf.charCodeAt(i)
+    if (
+      !this.onprocessinginstruction &&
+      first !== QUESTION &&
+      !isSpace(first) &&
+      !buf.startsWith('xml', i)
+    ) {
       this.#i = end + 2
-      this.#endProcInst('', '')
+      this.#flushText()
+      this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
       return end + 2
     }
     let nameEnd = i
@@ -1600,6 +1701,10 @@ export class SAXParser<X extends boolean = false> {
     this.#procInstName = this.#procInstBody = ''
     this.#state = this.#doctype !== '' ? DOCTYPE_DTD : TEXT
     if (name === 'xml') this.#checkEncoding(body)
+    if (name === '' && this.strict) {
+      this.#error('Processing instruction without a name')
+      return
+    }
     this.#flushText()
     this.onprocessinginstruction?.({ name, body })
   }
@@ -1729,7 +1834,7 @@ export class SAXParser<X extends boolean = false> {
           if (c === LT) {
             this.#doctype += buf.slice(start, i - 1)
             this.#state = OPEN_WAKA
-            this.startTagPosition = this.#base + i
+            this.startTagPosition = this.#base + this.#rawIndex(i)
             return i
           }
           if (c === RBRACKET) {

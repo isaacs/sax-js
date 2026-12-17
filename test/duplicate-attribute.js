@@ -35,6 +35,11 @@ for (const strict of [true, false]) {
     var seen = []
     var namespaces = []
     var node = null
+    var errors = []
+    parser.onerror = er => {
+      errors.push(er.message.split('\n')[0])
+      parser.resume()
+    }
     parser.onattribute = a => {
       seen.push([a.name, a.value])
     }
@@ -48,6 +53,12 @@ for (const strict of [true, false]) {
       .write('<r xmlns:p="u1" xmlns:p="u2" p:a="1" p:a="2" b="3"/>')
       .close()
 
+    assert.deepEqual(
+      errors,
+      strict ?
+        ['Duplicate attribute: xmlns:p', 'Duplicate attribute: p:a']
+      : []
+    )
     // the first one wins, as it does without xmlns
     assert.deepEqual(seen, [
       ['xmlns:p', 'u1'],

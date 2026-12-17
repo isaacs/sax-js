@@ -227,6 +227,9 @@ the parser object. The list of supported events are also in the exported
 out on `parser.error`, and must be deleted before parsing can continue. By
 listening to this event, you can keep an eye on that kind of stuff. Note:
 this happens _much_ more in strict mode. Argument: instance of `Error`.
+Its `cause` is an object with the place of the error: `position`, `line`,
+`column`, and `char`, the last character that was read. With `position:
+false`, there is no `cause`.
 
 `text` - Text node. Argument: string of text.
 

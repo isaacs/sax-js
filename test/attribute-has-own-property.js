@@ -22,6 +22,10 @@ cases.forEach(([name, strict, xml, b]) => {
 test('duplicate check works after an attribute named hasOwnProperty', () => {
   var parser = sax.parser(true)
   var attributes = null
+  parser.onerror = er => {
+    assert.match(er.message, /^Duplicate attribute: b\n/)
+    parser.resume()
+  }
   parser.onopentag = node => {
     attributes = node.attributes
   }

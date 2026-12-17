@@ -110,6 +110,23 @@ export type TagStartFor<X extends boolean> =
   X extends true ? Pick<QualifiedTag, 'name' | 'attributes' | 'ns'>
   : Pick<Tag, 'name' | 'attributes'>
 
+/** Where an error is, as numbers. */
+export interface SAXErrorCause {
+  /** How many characters were read. */
+  position: number
+  /** The line. The first is 0. */
+  line: number
+  /** How many characters were read in this line. */
+  column: number
+  /** The last character that was read, or '' if there is none. */
+  char: string
+}
+
+/** An error in the document. With `position: false`, it has no `cause`. */
+export interface SAXError extends Error {
+  cause?: SAXErrorCause
+}
+
 /** What each event gives to its handler. */
 export interface SAXEvents<X extends boolean = false> {
   text: string
@@ -124,7 +141,7 @@ export interface SAXEvents<X extends boolean = false> {
   opencdata: undefined
   cdata: string
   closecdata: undefined
-  error: Error
+  error: SAXError
   end: undefined
   ready: undefined
   script: string

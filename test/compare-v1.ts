@@ -40,7 +40,7 @@ const entities =
     ' '
   )
 const junk =
-  '< > </ /> <! <!- <!-- -- --> ---> <![CDATA[ ]] ]]> ]]]> <? ?> ?? " \' = / & ; [ ] ! - \n \r\n \t   ﻿ 0 é 😀 <!DOCTYPE <!doctype <!ENTITY </script> <script> <a <b/ xmlns'.split(
+  '< > </ /> <! <!- <!-- -- --> ---> <![CDATA[ ]] ]]> ]]]> <? ?> ?? " \' = / & ; [ ] ! - \n \r \r\n \t   ﻿ 0 é 😀 <!DOCTYPE <!doctype <!ENTITY </script> <script> <a <b/ xmlns'.split(
     ' '
   )
 const words = [
@@ -49,6 +49,8 @@ const words = [
   ' ',
   '\n',
   '  \n ',
+  ' \r\n x',
+  'x\ry',
   'é書',
   '1 2',
   '-',
@@ -72,6 +74,7 @@ const attribute = (r: Rand): string => {
       '>',
       '<',
       '\n',
+      'x\ty\r\nz',
       pick(r, entities),
       'x' + pick(r, entities) + 'y',
     ])
@@ -169,6 +172,33 @@ const plain = (data: any): any =>
     Object.entries(data).map(([k, v]) => [k, plain(v)])
   : data
 
+// In strict mode, this version changes line ends to \n, and white space in
+// attributes to spaces. Make that the same in an entry of the log.
+const plainSpace = (entry: string) =>
+  (
+    /^\["(attribute|opentagstart|opentag|opennamespace|closenamespace|error","xmlns|error","xml|throw","xmlns|throw","xml)[":]/.test(
+      entry
+    )
+  ) ?
+    entry.replace(/\\r\\n|\\[rnt]/g, ' ')
+  : entry.replace(/\\r\\n|\\r/g, '\\n')
+
+// If a tag has two events for one attribute. 1.8 does that if the second has
+// no value.
+const repeatsAttribute = (log: string[]) => {
+  const names = new Set<string>()
+  return log.some(entry => {
+    if (entry.startsWith('["opentagstart"')) names.clear()
+    const name = /^\["attribute",\[\["name",("(?:[^"\\]|\\.)*")/.exec(
+      entry
+    )?.[1]
+    if (name === undefined) return false
+    const isRepeat = names.has(name)
+    names.add(name)
+    return isRepeat
+  })
+}
+
 const run = (
   parser: any,
   chunks: string[],
@@ -260,16 +290,40 @@ test(
       if (unqualified && opt.xmlns) continue
       if (all.some(e => e.includes('["uri",null]'))) continue
       const types = [...events, 'throw']
-      const expect = all.filter(e =>
+      let expect = all.filter(e =>
         types.some(type => e.startsWith(`["${type}"`))
       )
 
-      const { log: actual } = run(
+      let { log: actual } = run(
         sax.parser(strict, opt),
         chunks,
         resume,
         events
       )
+      if (strict) {
+        // In strict mode, this version has more errors. In a program that
+        // continues after them, the other events are the same.
+        const isRoot2 = (e: string) =>
+          /^\["(opentagstart"|error","Unexpected end).*,\[true,true,false\],"",/.test(
+            e
+          )
+        const isNoName = (e: string) =>
+          e.startsWith('["processinginstruction",[["name",""]')
+        if (all.some(isRoot2) || repeatsAttribute(all)) continue
+        const isNew = (e: string) =>
+          /^\["(error|throw)","(Duplicate attribute|More than one root|Processing instruction without)/.test(
+            e
+          )
+        if (!resume && actual.some(isNew)) continue
+        // The length of a token is not the same with other line ends.
+        if (small && xml.includes('\r')) continue
+        // In 1.8, only the first half of the line end is in the entity.
+        // With no resume(), the chunks between them can be lost.
+        if (/&[^;\s]*\r\n/.test(xml)) continue
+        if (!resume && /&[^]*\r\n/.test(xml)) continue
+        expect = expect.filter(e => !isNoName(e)).map(plainSpace)
+        actual = actual.filter(e => !isNew(e)).map(plainSpace)
+      }
       if (expect.join('\n') !== actual.join('\n')) {
         const at = expect.findIndex((e, i) => e !== actual[i])
         const i = at === -1 ? expect.length : at
