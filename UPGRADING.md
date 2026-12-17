@@ -39,6 +39,7 @@ parser.close()
 - `SAXParser` is a class, so it needs `new`. `sax.parser()` does not.
 - `parser.opt` is a copy of the options, and you can not change it. Version 1 added its defaults to your object.
 - The internal fields of the parser are gone, such as `state`, `textNode`, `tagName`, `attribList`, `q` and `c`. So is `sax.STATE`. `position`, `line` and `column` are read-only.
+- sax needs Node.js 22 or later, or a browser, Deno or Bun of the same age.
 - Types are included. Remove `@types/sax`.
 - The file `lib/sax.js` is gone. Load `sax`. To use it in a page with no build tool, load it as a module.
 

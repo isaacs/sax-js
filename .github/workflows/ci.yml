@@ -3,14 +3,14 @@ name: CI
 on:
   push:
     branches: ["main"]
-  pull_request_target:
+  pull_request:
     paths:
       - 'src/**'
       - 'test/**'
       - '*.json'
       - '*.js'
       - '*.ts'
-      - 'lib/**'
+      - '.github/workflows/ci.yml'
       - 'scripts/**'
   workflow_dispatch:
 

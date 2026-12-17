@@ -30,7 +30,7 @@
     "format": "prettier --write . --log-level warn"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "ubq": {
     "include": [
