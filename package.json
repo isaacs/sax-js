@@ -32,7 +32,7 @@
     "project": "./tsconfig.build.json"
   },
   "scripts": {
-    "build": "tshy",
+    "build": "tshy && bash scripts/build.sh",
     "prepare": "tshy && bash scripts/build.sh",
     "test": "ubq",
     "pretest:browser": "npm run build",
