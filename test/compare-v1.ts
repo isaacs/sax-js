@@ -286,9 +286,10 @@ test(
       )
         continue
       // - with xmlns, an attribute with no value has no namespace fields
-      // - a prefix such as "constructor" is bound to an inherited function
+      // - a prefix such as "constructor" or "__proto__" is bound to an
+      //   inherited value
       if (unqualified && opt.xmlns) continue
-      if (all.some(e => e.includes('["uri",null]'))) continue
+      if (all.some(e => /\["uri",(null|\[)/.test(e))) continue
       const types = [...events, 'throw']
       let expect = all.filter(e =>
         types.some(type => e.startsWith(`["${type}"`))
