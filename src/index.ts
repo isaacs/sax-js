@@ -11,7 +11,10 @@ export const parser = <const O extends SAXOptions = {}>(
   strict?: boolean,
   opt?: O,
 ): SAXParser<XmlnsOf<O>> =>
-  new SAXParser<XmlnsOf<O>>(strict, opt as SAXOptions & { xmlns?: any })
+  new SAXParser<XmlnsOf<O>>(
+    strict,
+    opt as SAXOptions & { xmlns?: XmlnsOf<O> },
+  )
 
 export {
   ENTITIES,
