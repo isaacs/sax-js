@@ -14,7 +14,6 @@
     "src"
   ],
   "tshy": {
-    "typescript": "typescript-7",
     "bundle": {
       ".": "./raw"
     },
@@ -53,15 +52,13 @@
     ]
   },
   "devDependencies": {
+    "@isaacs/typedoc": "^1.0.3",
     "@types/node": "^26.6.12",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "playwright-core": "^1.66.0",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "5.1",
-    "typedoc": "^0.28.20",
-    "typescript": "^6.0.3",
-    "typescript-7": "npm:typescript@^7.1.2",
     "ubqtest": "^1.9.0"
   },
   "exports": {
