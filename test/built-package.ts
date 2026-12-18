@@ -1,4 +1,5 @@
 // Tests of the files that programs load. `npm run build` makes them.
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { assert, test } from 'ubqtest'
 import * as source from '../src/index.ts'
@@ -27,5 +28,20 @@ for (const [name, fn] of load) {
     p.ontext = text => log.push(text)
     p.write('<a>b &amp; c</a>').close()
     assert.deepEqual(log, ['a', 'b & c'])
+  })
+}
+
+for (const type of ['esm', 'commonjs']) {
+  test(`the ${type} bundle has a source map to the files in src`, () => {
+    const map = new URL(
+      `../dist/${type}/index.min.js.map`,
+      import.meta.url,
+    )
+    const { sources } = JSON.parse(readFileSync(map, 'utf8'))
+    assert(sources.length > 0)
+    for (const source of sources) {
+      assert.match(source, /^\.\.\/\.\.\/src\/[^/]+\.ts$/)
+      assert(existsSync(new URL(source, map)), source)
+    }
   })
 }
