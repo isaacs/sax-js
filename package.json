@@ -86,8 +86,5 @@
   },
   "main": "./dist/commonjs/index.min.js",
   "types": "./dist/commonjs/index.d.ts",
-  "module": "./dist/esm/index.min.js",
-  "allowScripts": {
-    "esbuild@0.28.2": true
-  }
+  "module": "./dist/esm/index.min.js"
 }
