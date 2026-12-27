@@ -209,6 +209,7 @@ export type SAXHandlers<X extends boolean = false> = {
   [E in SAXEventName as `on${E}`]?:
     | ((this: SAXParser<X>, data: SAXEvents<X>[E]) => void)
     | null
+    | undefined
 }
 
 /** The value of `xmlns` in the options `O`. */

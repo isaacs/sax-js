@@ -1,4 +1,5 @@
 // Tests of the files that programs load. `npm run build` makes them.
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { assert, test } from 'ubqtest'
@@ -45,3 +46,15 @@ for (const type of ['esm', 'commonjs']) {
     }
   })
 }
+
+test('the types work with exactOptionalPropertyTypes', () => {
+  const tsc = new URL('../node_modules/.bin/tsc', import.meta.url)
+  const project = new URL('fixtures/exact-optional', import.meta.url)
+  const { status, stdout } = spawnSync(
+    tsc.pathname,
+    ['-p', project.pathname],
+    { encoding: 'utf8' },
+  )
+  assert.equal(stdout, '')
+  assert.equal(status, 0)
+})
