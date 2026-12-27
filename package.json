@@ -54,8 +54,8 @@
   "devDependencies": {
     "@isaacs/typedoc": "^1.0.3",
     "@types/node": "^26.6.12",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "playwright-core": "^1.66.0",
     "sax-v1": "npm:sax@^1.8.0",
     "tshy": "5.1",
