@@ -418,3 +418,25 @@ test('an attribute with no value, at the end of a tag', () => {
     ['b', 'c'],
   )
 })
+
+test('a literal < in an attribute value is an error', () => {
+  assert.deepEqual(read('<a b="x<y<z"/>'), [
+    ['error', 'Unencoded < in attribute value'],
+    ['error', 'Unencoded < in attribute value'],
+    ['open', 'a', { b: 'x<y<z' }],
+    ['close', 'a'],
+  ])
+  // the character reference is fine, and loose mode does not mind
+  assert.deepEqual(read('<a b="&lt;"/>'), [
+    ['open', 'a', { b: '<' }],
+    ['close', 'a'],
+  ])
+  assert.deepEqual(read('<a b="<"/>', false), [
+    ['open', 'A', { B: '<' }],
+    ['close', 'A'],
+  ])
+  assert.throws(
+    () => sax.parser(true).write('<a b="<"/>').close(),
+    /^Unencoded < in attribute value\nLine: 0\nColumn: 7\nChar: <$/,
+  )
+})
