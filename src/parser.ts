@@ -1398,6 +1398,18 @@ export class SAXParser<X extends boolean = false> {
           if (end > i) {
             let part = buf.slice(i, end)
             if (strict) {
+              // A literal < is not allowed in an attribute value, only
+              // a character reference.
+              const savedI = this.#i
+              for (
+                let ltInValue = part.indexOf('<');
+                ltInValue !== -1;
+                ltInValue = part.indexOf('<', ltInValue + 1)
+              ) {
+                this.#i = i + ltInValue + 1
+                this.#strictFail('Unencoded < in attribute value')
+              }
+              this.#i = savedI
               // White space is a space, unless it is a character reference.
               if (lf < i) lf = find(buf, '\n', i)
               if (tab < i) tab = find(buf, '\t', i)
