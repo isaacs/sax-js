@@ -101,3 +101,23 @@ test('without the option there are no locations', () => {
     assert.equal(p.tokenStart, null)
   }
 })
+
+test('time is linear for a long line', { timeout: 60_000 }, () => {
+  const xml = '<r>' + '<a/>x'.repeat(400_000) + '</r>'
+  for (const locations of [true, false]) {
+    const p = sax.parser(true, { locations })
+    let column = 0
+    p.onopentag = () => {
+      column = p.column
+    }
+    const start = Date.now()
+    p.write(xml)
+    const ms = Date.now() - start
+    assert.equal(p.line, 0)
+    assert.equal(p.column, xml.length)
+    assert.equal(column, xml.length - 'x</r>'.length)
+    // less than 100 ms, or many seconds if it is not linear
+    assert(ms < 2000, `took ${ms} ms`)
+    p.close()
+  }
+})

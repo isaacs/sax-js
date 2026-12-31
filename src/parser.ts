@@ -557,6 +557,13 @@ export class SAXParser<X extends boolean = false> {
   }
 
   #countIn(buf: string, i: number, end: number, base: number) {
+    if (end < buf.length) {
+      // indexOf has no end, so it could read the rest of buf on each call
+      buf = buf.slice(i, end)
+      base += i
+      end -= i
+      i = 0
+    }
     while (i < end) {
       i = buf.indexOf('\n', i) + 1
       if (i === 0 || i > end) break
