@@ -248,6 +248,9 @@ const declaredEncoding = (declaration: string) =>
 const readEncoding = (b: Uint8Array, isEnd: boolean) => {
   const start = String.fromCharCode(...b.subarray(0, 5))
   if (!'<?xml'.startsWith(start)) return 'utf8'
+  // An XML declaration needs whitespace after <?xml. Other processing
+  // instructions, like <?xml-stylesheet, can name their own encoding.
+  if (b.length > 5 && !isSpace(b[5]!)) return 'utf8'
   const end = b.indexOf(GT)
   if (end === -1 || end > MAX_DECLARATION) {
     return isEnd || b.length > MAX_DECLARATION ? 'utf8' : null
