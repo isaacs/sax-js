@@ -69,6 +69,19 @@ test('bytes are UTF-8 if the declaration has no other encoding', () => {
   }
 })
 
+test('a stylesheet encoding does not select the document decoder', () => {
+  const xml =
+    '<?xml-stylesheet href="style.css" encoding="ISO-8859-1"?>' +
+    '<a>café 日本</a>'
+  for (const strict of [true, false]) {
+    assert.deepEqual(read(new TextEncoder().encode(xml), strict), {
+      text: 'café 日本',
+      encoding: 'utf8',
+      errors: [],
+    })
+  }
+})
+
 test('an encoding that can not be right is an error in strict mode', () => {
   const encoder = new TextEncoder()
   for (const name of ['UTF-16', 'nope']) {
